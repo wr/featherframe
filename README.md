@@ -79,6 +79,8 @@ See the [wiki](https://github.com/wr/featherframe/wiki) for:
 - [Troubleshooting](https://github.com/wr/featherframe/wiki/Troubleshooting)
 - [Previewing without hardware](https://github.com/wr/featherframe/wiki/Development) and [porting to another panel](https://github.com/wr/featherframe/wiki/Porting-to-another-panel)
 
+Questions? Ask in [Wells Workshop on Discord](https://discord.gg/gACNgfyB7k), where other builders can help too. Found a bug or want a feature? Open an [issue](https://github.com/wr/featherframe/issues).
+
 ## Credits
 
 Plates: John James Audubon, *The Birds of America*, public domain, via [nathanbuchar/audubon-bird-plates](https://github.com/nathanbuchar/audubon-bird-plates). Courtesy of the John James Audubon Center at Mill Grove, Montgomery County Audubon Collection, and Zebra Publishing.

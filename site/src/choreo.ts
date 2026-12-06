@@ -3,6 +3,8 @@
 // travels between.
 //
 //   hero      the cover's frame, three-quarter on its kickstand on the cover's table
+//             (B&W's cycles the species; Color's holds its picture: its refresh is a
+//             quarter of a minute's flashing, shown on the table and in the pair)
 //   table     turning once on its way down, within the window, it leans back on its
 //             kickstand on How it works' table and shows each detection the video
 //             hears, pinned while the song and the photograph scroll past
@@ -371,6 +373,7 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     st: at(layout, scrollY), floor: Object.values(frames).some((f) => f!.floor), stops: layout.stops.map((x) => [x.s0, x.s1, x.rect(scrollY)]),
     pair: layout.pair && { at: layout.pair.at, partner: partnerAt(layout, scrollY), active },
     glass: Object.fromEntries(Object.entries(frames).map(([m, f]) => [m, f!.refresh.onGlass()])),
+    progress: Object.fromEntries(Object.entries(frames).map(([m, f]) => [m, f!.refresh.progress()])),
   });
   /** The frames: the cover's, and the other size, the pair's second frame, which takes over the journey when the tone is switched to it. */
   const frames: Partial<Record<Model, Frame3D>> = {};
@@ -426,6 +429,8 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     const want2 = screen;
     // the 10-inch only ever travels: it has no cycle of its own, so it shows the art stop's
     // each frame has its own cycle (the same species, in its own panel's drawing)
+    // back at the cover, the 13.3-inch keeps the picture it came back with: its refresh is never drawn there
+    if (want2 === 'cycle' && !instant && data.sizes[m].waveform === 'spectra6') return;
     const src = want2 === 'cycle' ? null : screensOf(data.sizes[m])[want2];
     // A new detection arrives at the panel's own pace, as it would at home; a change a scroll asks for, quickly
     if (src !== undefined) frame.refresh.show(src, instant ? 'instant' : want2 === 'table' ? 'panel' : 'quick');
@@ -520,14 +525,17 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     }
     const frame = frames[active]!;
     applyScreen(active, st);
-    // Leaving the table, or the pair for the art spread (over the art's headline), a refresh still under way there (a
-    // detection's, the colour one, or a jump from the running head) finishes before the frame goes, not in flight.
+    // Leaving the table (down for the pair, or up for the cover), or the pair for the art spread (over the art's
+    // headline), a refresh still under way there (a detection's, the colour one, or a jump from the running head)
+    // finishes before the frame goes, not in flight; and the colour one is never drawn on the cover, even after a
+    // jump straight to it.
     const pairStop = layout.pair ? layout.stops[layout.pair.at] : undefined;
     const artStop = layout.pair ? layout.stops[layout.pair.at + 1] : undefined;
     const tableStop = layout.tableAt >= 0 ? layout.stops[layout.tableAt] : undefined;
     const pastTable = layout.tableAt >= 0 ? layout.stops[layout.tableAt + 1] : undefined;
     if ((pairStop && artStop && scrollY > pairStop.s1 && scrollY < artStop.s0)
-      || (tableStop && pastTable && scrollY > tableStop.s1 && scrollY < pastTable.s0)) frame.refresh.hurry(250);
+      || (tableStop && pastTable && scrollY > tableStop.s1 && scrollY < pastTable.s0)
+      || (tableStop && scrollY < tableStop.s0 && (st.lift > 0.3 || data.sizes[active].waveform === 'spectra6'))) frame.refresh.hurry(250);
     // The pair's other size: on its way in, or beside the traveller. Its glass is matched to the traveller's
     // (out of sight, as it comes on the window) before it is drawn.
     const pm = partnerOf(active), pf = frames[pm];

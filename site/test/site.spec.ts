@@ -846,19 +846,48 @@ test('the cover\'s frame lands on the table beside the video, and past the wall 
   await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveCount(0);
 });
 
-test('in a 14-inch laptop\'s window the frame turns within the window on its way to the table, and lands beside the video', async ({ page }) => {
-  // in B&W: Color's taller cover frame starts past the window's edge, and only rises from there
-  await page.setViewportSize({ width: 1512, height: 860 });
-  await page.goto('/?hold=600000&size=10');
+for (const size of ['10', '13']) {
+  test(`in a 14-inch laptop's window the ${size}-inch frame stays within the window from the cover to the table, and lands beside the video`, async ({ page }) => {
+    await page.setViewportSize({ width: 1512, height: 860 });
+    await page.goto(`/?hold=600000&size=${size}`);
+    await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
+    const [t0] = await page.evaluate(() => (window as any).__ff().stops[1]);
+    for (let k = 0; k <= 10; k++) {
+      await page.evaluate((y) => scrollTo(0, y), Math.round((k / 10) * t0));
+      const r = await page.evaluate(() => (window as any).__ff().st.rect);
+      expect(r.y + r.h, `${k / 10} of the way`).toBeLessThanOrEqual(860);
+    }
+    const video = await page.locator('#how video').boundingBox();
+    expect(video!.y + video!.height).toBeLessThanOrEqual(860);
+  });
+}
+
+test("Color's cover frame holds its picture: the colour panel's refresh is never drawn on the cover", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?hold=300&rate=4&size=13');
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  const [t0] = await page.evaluate(() => (window as any).__ff().stops[1]);
-  for (let k = 1; k <= 10; k++) {
-    await page.evaluate((y) => scrollTo(0, y), Math.round((k / 10) * t0));
-    const r = await page.evaluate(() => (window as any).__ff().st.rect);
-    expect(r.y + r.h).toBeLessThanOrEqual(860);
+  const glass = () => page.evaluate(() => (window as any).__ff().glass['13']);
+  const refreshing = () => page.evaluate(() => (window as any).__ff().progress['13'] !== null);
+  const first = await glass();
+  for (let k = 0; k < 6; k++) {
+    await page.waitForTimeout(1000);
+    expect(await refreshing()).toBe(false);
   }
-  const video = await page.locator('#how video').boundingBox();
-  expect(video!.y + video!.height).toBeLessThanOrEqual(860);
+  expect(await glass()).toBe(first);
+  expect(await page.locator('#stage').getAttribute('data-shown')).toBeNull();
+  // a jump straight back from the table mid-refresh: the refresh hurries to its end, and the frame keeps the detection
+  const [t0] = await page.evaluate(() => (window as any).__ff().stops[1]);
+  await page.evaluate((y) => scrollTo(0, y), Math.round(t0 + 20));
+  await expect.poll(refreshing, { timeout: 20_000 }).toBe(true);
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(refreshing, { timeout: 2000 }).toBe(false);
+  const there = await glass();
+  expect(there).not.toBe(first);
+  for (let k = 0; k < 3; k++) {
+    await page.waitForTimeout(1000);
+    expect(await refreshing()).toBe(false);
+  }
+  expect(await glass()).toBe(there);
 });
 
 for (const [name, setup] of [
@@ -1484,6 +1513,19 @@ test('each of the running head\'s links lands its section\'s eyebrow a little un
   }
 });
 
+test("the running head's Join the waitlist lands on the cover as it opens, its frame at rest and the cursor in the field", async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 860 });
+  await page.goto('/?hold=600000');
+  await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
+  await page.evaluate(() => scrollTo(0, document.getElementById('art')!.getBoundingClientRect().top + scrollY));
+  await page.locator('.head nav a.btn').click();
+  await expect(page).toHaveURL(/#waitlist$/);
+  await expect(page.locator('#wl-hero-email')).toBeFocused();
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 10_000 }).toBe(0);
+  expect(await page.evaluate(() => (window as any).__ff().st.lift)).toBe(0);
+  await expect(page.locator('.cover .cta .wl-note')).toBeInViewport({ ratio: 1 });
+});
+
 test('on a phone the links land under the slimmer head too', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
@@ -1496,6 +1538,41 @@ test('on a phone the links land under the slimmer head too', async ({ page }) =>
       return brow - nav >= 0 && brow - nav <= 40;
     }, { timeout: 10_000 }).toBe(true);
   }
+  // the waitlist's: the whole signup, under its frame
+  await page.goto('/#waitlist');
+  await page.waitForLoadState('load');
+  await expect.poll(() => page.evaluate(() => scrollY), { timeout: 10_000 }).toBeGreaterThan(0);
+  await expect(page.locator('.cover .cta')).toBeInViewport({ ratio: 1 });
+});
+
+// Color's cover frame is the 13.3-inch, taller than B&W's: where a laptop's window is too short for it to scale, it
+// stands farther back, on the first screen and under the switch, never smaller than B&W's
+for (const [w, h] of [[1512, 860], [1440, 800], [1366, 768], [1280, 720], [1920, 1080]]) {
+  test(`at ${w} × ${h} Color's cover frame is on the first screen, under the switch`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await page.goto('/?size=10');
+    await page.evaluate(() => document.fonts.ready);
+    const bw = (await page.locator('.cover .frame').boundingBox())!;
+    await page.locator('.tone.pill button[data-tone="13"]').evaluate((b: HTMLButtonElement) => b.click());
+    await expect(page.locator('html')).toHaveAttribute('data-tone', '13');
+    const box = (await page.locator('.cover .frame').boundingBox())!;
+    const pill = (await page.locator('.tone.pill').boundingBox())!;
+    expect(box.y + .026 * box.height).toBeGreaterThan(pill.y + pill.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(h);
+    // its top edge to its foot, .9354 of its box; B&W's .7379 of its own
+    expect(.9354 * box.height).toBeGreaterThanOrEqual(.7379 * bw.height - 1);
+  });
+}
+
+test("the cover's headline is set flush left, and its note's heart sits centred on its lines, a little apart from the field", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  const lefts = await page.locator('.cover h1 span').evaluateAll((ss) => ss.map((s) => s.getBoundingClientRect().left));
+  for (const l of lefts) expect(Math.abs(l - lefts[0])).toBeLessThan(1);
+  const [field, icon, text] = await Promise.all(['.cover .field', '.cover .wl-note .icon', '.cover .wl-note > span'].map((s) => page.locator(s).boundingBox()));
+  expect(text!.y - (field!.y + field!.height)).toBeGreaterThanOrEqual(19);
+  expect(Math.abs(icon!.y + icon!.height / 2 - (text!.y + text!.height / 2))).toBeLessThan(1);
 });
 
 test('Color / B&W in the running head switches every frame on the page', async ({ page }) => {

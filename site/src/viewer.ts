@@ -101,10 +101,12 @@ const BAR_ROLL = MathUtils.degToRad(-24);
 export { sheenAt } from './sheen-at';
 /** Where the bar is in its pass (0 below the glass … 1 above) at `t` through the dwell: two passes. */
 export const barPass = (t: number) => { const b = 2 * Math.max(0, Math.min(1, t)); return b <= 1 ? b : b - 1; };
-// How long each picture holds in the hero's cycle: about twice its panel's
-// refresh (gray about a second, colour about 15½ s), so the frame reads as a
-// picture that sometimes changes, not as a frame forever refreshing. `?hold=`
-// overrides it for tests.
+// How long each picture holds in the hero's cycle: the gray panel's refresh is
+// about a second, so the frame reads as a picture that sometimes changes, not
+// as a frame forever refreshing. The colour panel's is about 15½ s of
+// flashing, which the cover never shows: the 13.3-inch has no cycle, and holds
+// its first picture (the table and the pair show its refresh). `?hold=`
+// overrides the hold for tests.
 const HOLD_MS = { gc16: 14000, spectra6: 34000 } as const;
 
 export const loadImage = (src: string) => new Promise<HTMLImageElement>((ok, no) => {
@@ -330,7 +332,7 @@ export async function loadFrame(size: Size, opts: {
     renderer,
     first,
     firstSrc: size.screens[0],
-    spec: { waveform: size.waveform, plates: size.screens.slice(1) },
+    spec: { waveform: size.waveform, plates: size.waveform === 'spectra6' ? [] : size.screens.slice(1) },
     anisotropy: Math.min(4, renderer.capabilities.getMaxAnisotropy()),
     wake: opts.wake,
     motionOk: () => !document.hidden,

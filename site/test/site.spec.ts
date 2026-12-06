@@ -32,14 +32,17 @@ test('the page loads without console errors', async ({ page }) => {
 
 test('every section and its key copy is there', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('h1')).toHaveText('Let the outside in.');
+  await expect(page.locator('h1')).toHaveText('Meet the birds in your neighborhood.');
   await expect(page.locator('h1')).toHaveCount(1);
+  // the birdsong first, straight under the cover, then e-paper; the running head's links in the page's order
+  expect(await page.locator('main > section').evaluateAll((ss) => ss.slice(0, 4).map((x) => x.id || x.className))).toEqual(
+    ['cover', 'how', 'epaper', 'art']);
   for (const id of ['epaper', 'art', 'how', 'collage', 'specs', 'faq']) await expect(page.locator(`section#${id}`)).toBeVisible();
   await expect(page.locator('section#sizes')).toHaveCount(0);
-  await expect(page.locator('.head nav a')).toHaveText(['The art', 'How it works', 'Details', 'FAQ', 'Join the waitlist']);
+  await expect(page.locator('.head nav a')).toHaveText(['How it works', 'The art', 'Details', 'FAQ', 'Join the waitlist']);
   expect(await page.locator('.head nav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(
-    ['#art', '#how', '#specs', '#faq', '#waitlist']);
-  // e-paper, right after the cover: what the screen is made of, and why it flashes when it changes
+    ['#how', '#art', '#specs', '#faq', '#waitlist']);
+  // e-paper, right after the birdsong: what the screen is made of, and why it flashes when it changes
   await expect(page.locator('#epaper .eyebrow')).toHaveText('E-paper');
   await expect(page.locator('#epaper h2')).toHaveText('Made of ink, like a print.');
   await expect(page.locator('#epaper h2 i')).toHaveText('like a print.');
@@ -74,10 +77,10 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('#specs .ho figcaption')).toHaveText(['10.3-inch · B&W', '13.3-inch · Color']);
   await expect(page.locator('s')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(/Black Friday|November|December|holiday|\$(299|379|479)/i);
-  await expect(page.locator('.cover .facts')).toContainText('$349');
+  await expect(page.locator('.cover .price')).toHaveText('From $349 · No subscription required');
   await expect(page.locator('#specs .ho .diag span')).toHaveText(['10.3-inch display', '13.3-inch display']);
   await expect(page.locator('#specs .dim')).toHaveCount(0);
-  // the close says the cover's line again
+  // the close's line
   await expect(page.locator('.close h2')).toHaveText('Let the outside in.');
   await expect(page.locator('.close h2 i')).toHaveText('outside in.');
   await expect(page.locator('.maker p').first()).toContainText('Hi, I’m Wells Riley.');
@@ -88,8 +91,8 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('.wall .folio')).toHaveText('From the collection');
   await expect(page.locator('.close .words > p')).toHaveText('A framed e-paper display with no subscription.');
   await expect(page.locator('body')).not.toContainText('Reserve');
-  await expect(page.locator('.cover .copy > p')).toHaveText('A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s.');
-  await expect(page.locator('.cover .facts li')).toHaveText(['Hand-assembled in New England.', 'Sets up from your phone. No extra hardware needed.', 'Works almost anywhere: 7,000+ public bird stations worldwide.', 'From $349. No subscription, no camera, no surprises.']);
+  await expect(page.locator('.cover .copy > p')).toHaveText(['A living piece of art that changes with the birds around your home.', 'From $349 · No subscription required']);
+  await expect(page.locator('.cover .facts')).toHaveCount(0);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. From $349, no subscription.');
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. From $349, no subscription.');
   // no exploded drawing anywhere: the reservation is its headline, the frame on its kickstand, its line and button
@@ -187,8 +190,8 @@ test('every section and its key copy is there', async ({ page }) => {
     await expect(page.locator(`${sel} .field input`)).toHaveCSS('border-top-style', 'solid');
     await expect(page.locator(`${sel} .field .btn`)).toHaveText('Join the waitlist');
     await expect(page.locator(`${sel} .field input`)).toHaveAttribute('placeholder', 'you@example.com');
-    // the note under the field says the one email, upright where the status that replaces it is italic (W-1021)
-    await expect(page.locator(`${sel} .wl-note`)).toHaveText(sel === '.cover' ? 'The first batch is just 50 frames. The waitlist hears first. No spam.' : 'One email when Featherframe is available, and nothing else.');
+    // the note under the field, upright where the status that replaces it is italic (W-1021)
+    await expect(page.locator(`${sel} .wl-note`)).toHaveText(sel === '.cover' ? 'Hand-assembled in small batches in New England. Be the first to know when they’re available.' : 'One email when Featherframe is available, and nothing else.');
     await expect(page.locator(`${sel} .wl-note`)).toBeVisible();
     await expect(page.locator(`${sel} .wl-note`)).toHaveCSS('font-style', 'normal');
     const [field, note] = [await page.locator(`${sel} .field`).boundingBox(), await page.locator(`${sel} .wl-note`).boundingBox()];
@@ -376,7 +379,7 @@ test('the waitlist signs up, then asks which size', async ({ page }) => {
   await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'interest', count: 3 }, signups);
   await shopRoute(page, 'waitlist/details', { ok: true }, answers);
   await page.goto('/');
-  await expect(page.locator('.cover .wl-note')).toHaveText('The first batch is just 50 frames. The waitlist hears first. No spam.');
+  await expect(page.locator('.cover .wl-note')).toHaveText('Hand-assembled in small batches in New England. Be the first to know when they’re available.');
   await page.fill('#wl-hero-email', 'ada@example.com');
   await page.click('.cover .wl button[type=submit]');
   await expect.poll(() => signups.length).toBe(1);
@@ -503,7 +506,8 @@ test('a frame whose model never arrives leaves the poster showing', async ({ pag
   await page.goto('/?hold=300');
   await page.waitForTimeout(3000);
   await expect(page.locator('canvas.ff3d')).toHaveCount(0);
-  // the e-paper pair is drawn flat instead
+  // the e-paper pair is drawn flat instead, once it comes near (it is below How it works)
+  await page.locator('#pair').scrollIntoViewIfNeeded();
   await expect(page.locator('#pair')).toHaveClass(/\blive\b/, { timeout: 10_000 });
   await expect(page.locator('#stage')).not.toHaveClass(/\blive\b/);
   expect(await page.locator('#stage .poster').evaluate((e) => getComputedStyle(e).opacity)).toBe('1');
@@ -585,9 +589,10 @@ test('with reduced motion the song waits for its button', async ({ page }) => {
 test('each new detection is announced and the frame on the table repaints to it', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  // the colour frame (its refresh is the slow one), the detections' clock and the refreshes sped up six times
-  await page.goto('/?hold=600000&rate=6&size=13');
-  // how long the frame on the table takes to repaint, at the colour panel's own pace (15.5 s, so ~2.6 s here)
+  // the colour frame (its refresh is the slow one), the detections' clock and the refreshes sped up four times
+  // (at six, a test machine under load can take longer to repaint than the clock waits, and a bird is skipped)
+  await page.goto('/?hold=600000&rate=4&size=13');
+  // how long the frame on the table takes to repaint, at the colour panel's own pace (15.5 s, so ~3.9 s here)
   await page.evaluate(() => {
     const w = window as unknown as { __refresh: number[] };
     w.__refresh = [];
@@ -599,14 +604,15 @@ test('each new detection is announced and the frame on the table repaints to it'
     }).observe(t, { attributes: true, attributeFilter: ['data-refreshing', 'data-shown'] });
   });
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  await page.evaluate(() => scrollTo(0, document.querySelector('.spectro')!.getBoundingClientRect().top + scrollY - 120));
+  // the frame on the table, beside the video (the table is the journey's second stop)
+  await page.evaluate(() => scrollTo(0, Math.round((window as any).__ff().stops[1][0] + 20)));
   const table = page.locator('#table-slot');
   const toast = page.locator('.toast');
   const video = page.locator('#how video');
   const credit = page.locator('#how .t2 figcaption');
   const still = page.locator('#table-slot .still');
   const src = () => video.evaluate((v: HTMLVideoElement) => v.currentSrc || v.querySelector('source')!.src);
-  await expect(toast).toHaveClass(/\bon\b/);
+  await expect(toast).toHaveClass(/\bon\b/, { timeout: 20_000 });
   await expect(toast.locator('.nm')).toHaveText('Northern Cardinal');
   await expect(credit).toHaveText('Video by Courtney Celley, U.S. Fish and Wildlife Service');
   expect(await src()).toMatch(/video\/cardinal\.(webm|mp4)$/);
@@ -637,7 +643,7 @@ test('each new detection is announced and the frame on the table repaints to it'
   // each detection's repaint took the panel's time, and the next waited for it
   const took = await page.evaluate(() => (window as unknown as { __refresh: number[] }).__refresh);
   expect(took.length).toBeGreaterThanOrEqual(3);
-  for (const ms of took) expect(ms).toBeGreaterThan(15500 / 6 * 0.9);
+  for (const ms of took) expect(ms).toBeGreaterThan(15500 / 4 * 0.9);
 });
 
 test('the running head stays in view, and the wall\'s folio scrolls with the wall', async ({ page }) => {
@@ -680,7 +686,7 @@ test('on a phone the frame comes first, on the first screen, then the sentence a
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const [copy, cta, frame] = await Promise.all(['.cover .copy > p', '.cover .cta .btn', '.cover .frame'].map((s) => page.locator(s).boundingBox()));
+  const [copy, cta, frame] = await Promise.all(['.cover .copy > p:first-child', '.cover .cta .btn', '.cover .frame'].map((s) => page.locator(s).boundingBox()));
   expect(frame!.y).toBeLessThan(852 * 0.6);
   expect(copy!.y).toBeGreaterThan(frame!.y);
   expect(cta!.y).toBeGreaterThan(copy!.y);
@@ -823,16 +829,21 @@ test('the frame lands in the wall\'s first place and hands over to its print', a
   await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveCount(1);
 });
 
-test('past the wall its last frame tears off and lands on the table', async ({ page }) => {
+test('the cover\'s frame lands on the table beside the video, and past the wall the last print stays', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?hold=600000');
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  const last = page.locator('.wall .cat figure:last-child img');
-  await page.evaluate(() => scrollTo(0, document.getElementById('table-slot')!.getBoundingClientRect().top + scrollY - 200));
-  await expect(page.locator('.wall')).toHaveClass(/\btorn\b/);
-  await expect(last).toHaveCSS('visibility', 'hidden');
+  const [t0] = await page.evaluate(() => (window as any).__ff().stops[1]);
+  await page.evaluate((y) => scrollTo(0, y), Math.round(t0 + 20));
+  expect(await page.evaluate(() => (window as any).__ff().st.land)).toBe(1);
   await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveCount(1);
   await expect(page.locator('#table-slot .still')).toHaveCSS('visibility', 'hidden');
+  await expect(page.locator('#table-slot')).toHaveAttribute('data-shown', 'cardinal', { timeout: 20_000 });
+  // nothing tears off the wall: past it, its last print stays and no frame is drawn
+  const last = page.locator('.wall .cat figure:last-child img');
+  await page.evaluate(() => scrollTo(0, document.getElementById('collage')!.getBoundingClientRect().top + scrollY));
+  await expect(last).toHaveCSS('visibility', 'visible');
+  await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveCount(0);
 });
 
 for (const [name, setup] of [
@@ -998,10 +1009,9 @@ test('the frame\'s shadow is the table\'s: none until its foot meets the table',
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?hold=600000');
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  const [tear, table] = await page.evaluate(() => {
+  const [table, off, pair] = await page.evaluate(() => {
     const f = (window as any).__ff();
-    const n = f.stops.length;
-    return [f.stops[n - 2][1], f.stops[n - 1][0]];
+    return [f.stops[1][0], f.stops[1][1], f.stops[2][0]];
   });
   const ground = async (y: number, want: number) => {
     await page.evaluate((y) => scrollTo(0, y), y);
@@ -1009,10 +1019,12 @@ test('the frame\'s shadow is the table\'s: none until its foot meets the table',
     // (the canvas follows on its next frame)
     await expect.poll(() => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--land').trim())).toBe(want.toFixed(3));
   };
-  // in the air, most of the way down: no shadow at all
-  for (const f of [0.3, 0.6, 0.85]) await ground(tear + f * (table - tear), 0);
+  // in the air from the cover, most of the way down: no shadow at all
+  for (const f of [0.3, 0.6, 0.85]) await ground(Math.round(f * table), 0);
   // at rest on the table
-  await ground(table + 20, 1);
+  await ground(Math.round(table + 20), 1);
+  // and none once it has lifted off for the pair
+  for (const f of [0.3, 0.7]) await ground(Math.round(off + f * (pair - off)), 0);
 });
 
 test('on a phone the cover\'s frame stands on the table too', async ({ page }) => {
@@ -1111,7 +1123,7 @@ test('the frame lands in the e-paper pair as the other size slides in beside it,
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
   // the other size joins before anyone reaches the pair
   await expect(page.locator('canvas.ff3d')).toHaveCount(2, { timeout: 20_000 });
-  const [s0, s1] = await page.evaluate(() => (window as any).__ff().stops[1].slice(0, 2));
+  const [off, [s0, s1]] = await page.evaluate(() => { const f = (window as any).__ff(); return [f.stops[1][1], f.stops[2].slice(0, 2)]; });
   expect(s1 - s0).toBeGreaterThan(200);
   const at = async (y: number) => {
     await page.evaluate((y) => scrollTo(0, y), Math.round(y));
@@ -1142,11 +1154,11 @@ test('the frame lands in the e-paper pair as the other size slides in beside it,
   for (const f of [0.05, 0.3, 0.55, 0.8]) bars.push((await at(s0 + f * 450)).st.bar);
   for (let i = 1; i < bars.length; i++) expect(bars[i]).toBeGreaterThan(bars[i - 1]);
   expect((await at(s0 + 470)).st.bar).toBeNull();
-  // on the way in from the cover, the frame never leaves the window's top or bottom, and the other size slides in
+  // on the way in from the table, the frame never leaves the window's top or bottom, and the other size slides in
   // from past the right edge over the flight's second half
   const xs = [];
   for (const f of [0.2, 0.4, 0.6, 0.8]) {
-    const { st, pair } = await at(f * s0);
+    const { st, pair } = await at(off + f * (s0 - off));
     expect(st.rect.y).toBeGreaterThanOrEqual(nav - 1);
     expect(st.rect.y + st.rect.h).toBeLessThanOrEqual(901);
     xs.push(pair.partner.rect?.x ?? null);
@@ -1164,7 +1176,7 @@ test('the pair refreshes together once by itself, then on Refresh, with a timer 
   const timers = page.locator('#pair .timer');
   await expect(refresh).toBeDisabled();
   await expect(timers).toHaveText(['0.0\u00a0s', '0.0\u00a0s']);
-  const [s0] = await page.evaluate(() => (window as any).__ff().stops[1]);
+  const [s0] = await page.evaluate(() => (window as any).__ff().stops[2]);
   await page.evaluate((y) => scrollTo(0, y), Math.round(s0 + 20));
   // both to the Wild Turkey; each timer stops at its own refresh's length, in the panel's time
   await expect(timers).toHaveText(['1.0\u00a0s', '15.6\u00a0s'], { timeout: 20_000 });
@@ -1181,7 +1193,7 @@ test('the pair refreshes together once by itself, then on Refresh, with a timer 
   await expect(refresh).toBeEnabled();
   await expect(refresh).toHaveText('Watch them refresh');
   // leaving for the art spread, the captions and the button go, and come back with the frame
-  const [s0b, s1] = await page.evaluate(() => (window as any).__ff().stops[1]);
+  const [s0b, s1] = await page.evaluate(() => (window as any).__ff().stops[2]);
   await page.evaluate((y) => scrollTo(0, y), Math.round(s1 + 40));
   await expect(page.locator('#pair')).toHaveClass(/\baway\b/);
   for (const sel of ['#pair .ep.s10 figcaption', '#pair .ep.s13 figcaption', '#pair .run']) await expect(page.locator(sel)).toHaveCSS('opacity', '0');
@@ -1271,31 +1283,32 @@ test('a wall frame opens large and closes again', async ({ page }) => {
   await expect(frame).toBeFocused();
 });
 
-test('the last frame tears off under the running head, and flies under it', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/?hold=600000');
-  await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  const tear = await page.evaluate(() => { const f = (window as any).__ff(); return f.stops[f.stops.length - 2][0]; });
-  await page.evaluate((y) => scrollTo(0, y), tear);
-  const [nav, last] = await Promise.all(['.head', '.wall .cat figure:last-child .im'].map((s) =>
-    page.locator(s).evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; })));
-  // it sets off while wholly on screen, its top just under the head
-  expect(last.top).toBeGreaterThanOrEqual(nav.bottom);
-  expect(last.top - nav.bottom).toBeLessThan(30);
-  // on its way to the table it is drawn over the text but under the head
-  await page.evaluate((y) => scrollTo(0, y + 150), tear);
-  await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveClass(/\bover\b/);
-  const z = (sel: string) => page.locator(sel).first().evaluate((e) => Number(getComputedStyle(e).zIndex));
-  const canvas = await z('canvas.ff3d:not(.empty)');
-  expect(canvas).toBeGreaterThan(0);
-  expect(canvas).toBeLessThan(await z('.head'));
-  // and it does not ride up with the page as it leaves
-  const st = await page.evaluate(() => (window as any).__ff().st.rect);
-  expect(st.y).toBeGreaterThanOrEqual(nav.bottom - 1);
-});
+for (const size of ['10', '13']) {
+  test(`the ${size}-inch leaves the table from where it stands, in front of the table's room and under the running head`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/?hold=600000&size=${size}`);
+    await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
+    const [off, pair] = await page.evaluate(() => { const s = (window as any).__ff().stops; return [s[1][1], s[2][0]]; });
+    const nav = await page.locator('.head').evaluate((e) => e.getBoundingClientRect().bottom);
+    const z = (sel: string) => page.locator(sel).first().evaluate((e) => Number(getComputedStyle(e).zIndex));
+    // it sets off wholly under the head, and the room it stood in never covers it as it goes
+    for (const f of [0, 0.1, 0.25, 0.5, 0.75, 0.95]) {
+      await page.evaluate((y) => scrollTo(0, y), Math.round(off + f * (pair - off)));
+      const st = await page.evaluate(() => (window as any).__ff().st);
+      expect(st.rect.y, String(f)).toBeGreaterThanOrEqual(nav - 1);
+      if (f <= 0.25) {
+        expect(st.over, String(f)).toBe(true);
+        await expect(page.locator('canvas.ff3d:not(.empty).over')).toHaveCount(1);
+        const canvas = await z('canvas.ff3d:not(.empty).over');
+        expect(canvas).toBeGreaterThan(0);
+        expect(canvas).toBeLessThan(await z('.head'));
+      }
+    }
+  });
+}
 test('each chapter opens with an eyebrow, not a numbered rule', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.folio .eyebrow')).toHaveText(['E-paper', 'The art', 'From the collection', 'How it works', 'The collage', 'Technical details']);
+  await expect(page.locator('.folio .eyebrow')).toHaveText(['How it works', 'E-paper', 'The art', 'From the collection', 'The collage', 'Technical details']);
   for (const f of await page.locator('.folio').all()) {
     expect(await f.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('0px');
   }
@@ -1390,17 +1403,15 @@ test('the glass never refreshes while the frame is in flight', async ({ page }) 
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
   const stops = await page.evaluate(() => (window as any).__ff().stops.map((x: number[]) => [x[0], x[1]]));
   const st = async (y: number) => { await page.evaluate((y) => scrollTo(0, y), Math.round(y)); return page.evaluate(() => (window as any).__ff().st); };
-  // from the cover to the pair: the cycle, then no change, until the frame is all but still; from the pair to the
-  // art spread, what the pair left it with, until it has landed there
-  for (const f of [0.2, 0.5, 0.8]) expect((await st(f * stops[1][0])).screen).not.toBe('pair');
-  expect((await st(stops[1][0] + 5)).screen).toBe('pair');
-  for (const f of [0.2, 0.5, 0.8]) expect((await st(stops[1][1] + f * (stops[2][0] - stops[1][1]))).screen).toBeNull();
-  expect((await st(stops[2][0] + 5)).screen).toBe('art');
-  // from the wall's last place to the table: the wren all the way, the detection once it has landed
-  const n = stops.length;
-  const [tear, table] = [stops[n - 2][1], stops[n - 1][0]];
-  for (const f of [0.2, 0.5, 0.8, 0.97]) expect((await st(tear + f * (table - tear))).screen).toBe('last');
-  expect((await st(table + 5)).screen).toBe('table');
+  // from the cover to the table: the cycle, then no change, until it has landed, then the detection
+  expect((await st(0.2 * stops[1][0])).screen).toBe('cycle');
+  for (const f of [0.5, 0.8, 0.97]) expect((await st(f * stops[1][0])).screen).toBeNull();
+  expect((await st(stops[1][0] + 5)).screen).toBe('table');
+  // from the table to the pair, and from the pair to the art spread: what it left with, until it has landed
+  for (const [from, to, there] of [[1, 2, 'pair'], [2, 3, 'art']] as const) {
+    for (const f of [0.2, 0.5, 0.8]) expect((await st(stops[from][1] + f * (stops[to][0] - stops[from][1]))).screen).toBeNull();
+    expect((await st(stops[to][0] + 5)).screen).toBe(there);
+  }
 });
 
 // Technical details: each display's diagonal runs corner to corner of its own glass, and each frame stands centred
@@ -1424,7 +1435,7 @@ test('the frame flies to the art spread over its words', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?hold=600000');
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  const [from, to] = await page.evaluate(() => { const s = (window as any).__ff().stops; return [s[1][1], s[2][0]]; });
+  const [from, to] = await page.evaluate(() => { const s = (window as any).__ff().stops; return [s[2][1], s[3][0]]; });
   for (const f of [0.25, 0.5, 0.75]) {
     await page.evaluate((y) => scrollTo(0, y), Math.round(from + f * (to - from)));
     await expect.poll(() => page.evaluate(() => (window as any).__ff().st.over)).toBe(true);
@@ -1449,8 +1460,8 @@ test('each of the running head\'s links lands its section\'s eyebrow a little un
     expect(g, id).toBeLessThanOrEqual(120);
     if (id === 'art') {
       // the frame pinned beside the headline, not on its way there
-      // (the art stop is the journey's third: the cover, the pair, the art)
-      const [y, art] = await page.evaluate(() => [scrollY, (window as any).__ff().stops[2]]);
+      // (the art stop is the journey's fourth: the cover, the table, the pair, the art)
+      const [y, art] = await page.evaluate(() => [scrollY, (window as any).__ff().stops[3]]);
       expect(y).toBeGreaterThanOrEqual(art[0]);
       expect(y).toBeLessThanOrEqual(art[1]);
       await expect(page.locator('#art h2')).toBeInViewport();
@@ -1517,7 +1528,7 @@ test('the switch shows only near a frame', async ({ page }) => {
 test('on a tablet the cover\'s sentence and signup are on top of the room', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 1024 });
   await page.goto('/');
-  for (const sel of ['.cover .copy > p', '.cover .cta .field', '.cover .cta .wl-note']) {
+  for (const sel of ['.cover .copy > p:first-child', '.cover .copy > .price', '.cover .cta .field', '.cover .cta .wl-note']) {
     const hit = await page.locator(sel).evaluate((e) => { const b = e.getBoundingClientRect(); const x = document.elementFromPoint(b.x + 8, b.y + b.height / 2); return !!x && (x === e || e.contains(x)); });
     expect(hit, sel).toBe(true);
   }
@@ -1602,18 +1613,23 @@ for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 800], [1024, 768]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
-    const [right, frame] = await page.evaluate(() => {
-      const r = document.createRange();
-      r.selectNodeContents(document.querySelector('.cover h1 .l2')!);
-      return [r.getBoundingClientRect().right, document.querySelector('.cover .frame')!.getBoundingClientRect().left];
+    const [rights, frame] = await page.evaluate(() => {
+      const right = (l: string) => {
+        const r = document.createRange();
+        r.selectNodeContents(document.querySelector(`.cover h1 ${l}`)!);
+        return r.getBoundingClientRect().right;
+      };
+      return [['.l1', '.l2', '.l3'].map(right), document.querySelector('.cover .frame')!.getBoundingClientRect().left];
     });
-    expect(right).toBeLessThan(frame);
+    // every line beside the frame: narrower than 1100px its top edge is the second line's cap line, and the first
+    // passes over its box
+    for (const right of w >= 1100 ? rights : rights.slice(1)) expect(right).toBeLessThan(frame);
   });
 }
 
 // The cover's headline, sentence and frame are one unit, measured on the B&W frame (drawn to scale in the 13.3-inch's
 // box: its top edge .2235 down it, its foot .9614, its right side .1036 in). EB Garamond's cap line is .1306em under
-// the h1's top at line-height .86, the second line's .86em lower, its baseline 1.6436em down.
+// the h1's top at line-height .86, the second line's .86em lower, the third's baseline 2.5036em down.
 // The words end in the note under the signup field: its last baseline is the frame's foot. EB Garamond's content area
 // is 1.3057em and its descent .2993em, so the baseline is the half-leading and the descent above the box's bottom.
 const coverLines = () => {
@@ -1625,7 +1641,7 @@ const coverLines = () => {
   const noteBox = note.getBoundingClientRect();
   const copy = document.querySelector('.cover .copy')!.getBoundingClientRect();
   return {
-    cap1: top + .1306 * F, cap2: top + .9906 * F, base2: top + 1.6436 * F,
+    cap1: top + .1306 * F, cap2: top + .9906 * F, base3: top + 2.5036 * F,
     bwTop: f.top + .2235 * f.height, feet: f.top + .9614 * f.height, bwRight: f.right - .1036 * f.width, boxLeft: f.left,
     fieldFoot: field.bottom, noteTop: noteBox.top,
     noteFoot: noteBox.bottom - ((parseFloat(ncs.lineHeight) - 1.3057 * nfs) / 2 + .2993 * nfs),
@@ -1660,8 +1676,8 @@ for (const [w, h] of [[943, 1333], [1100, 1300], [834, 1194], [768, 1024]]) {
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     const g = await page.evaluate(coverLines);
-    expect(g.bwTop).toBeGreaterThan(g.base2);
-    expect(g.bwTop - g.base2).toBeLessThan(80);
+    expect(g.bwTop).toBeGreaterThan(g.base3);
+    expect(g.bwTop - g.base3).toBeLessThan(80);
     expect(g.copyTop).toBeGreaterThan(g.feet);
     expect(g.fieldFoot).toBeLessThanOrEqual(g.noteTop);
     expect(g.copyBottom).toBeLessThanOrEqual(g.vh);

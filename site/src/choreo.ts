@@ -3,7 +3,7 @@
 // travels between.
 //
 //   hero      the cover's frame, three-quarter on its kickstand on the cover's table
-//             (B&W's cycles the species; Color's holds its picture: its refresh is a
+//             cycling the species (Color's with a dissolve: its panel's refresh is a
 //             quarter of a minute's flashing, shown on the table and in the pair)
 //   table     turning once on its way down, within the window, it leans back on its
 //             kickstand on How it works' table and shows each detection the video
@@ -429,11 +429,11 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     const want2 = screen;
     // the 10-inch only ever travels: it has no cycle of its own, so it shows the art stop's
     // each frame has its own cycle (the same species, in its own panel's drawing)
-    // back at the cover, the 13.3-inch keeps the picture it came back with: its refresh is never drawn there
-    if (want2 === 'cycle' && !instant && data.sizes[m].waveform === 'spectra6') return;
     const src = want2 === 'cycle' ? null : screensOf(data.sizes[m])[want2];
-    // A new detection arrives at the panel's own pace, as it would at home; a change a scroll asks for, quickly
-    if (src !== undefined) frame.refresh.show(src, instant ? 'instant' : want2 === 'table' ? 'panel' : 'quick');
+    // A new detection arrives at the panel's own pace, as it would at home; a change a scroll asks for, quickly; and
+    // back at the cover, the 13.3-inch dissolves to its cycle (its refresh is never drawn there)
+    const colourCover = want2 === 'cycle' && data.sizes[m].waveform === 'spectra6';
+    if (src !== undefined) frame.refresh.show(src, instant ? 'instant' : want2 === 'table' ? 'panel' : colourCover ? 'fade' : 'quick');
   };
   const loadOther = () => {
     if (loadingOther) return;

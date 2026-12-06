@@ -166,8 +166,6 @@ h2 { font-weight: 400; text-wrap: balance; }
 .cover .copy > p { font-size: var(--t-lede); line-height: var(--lh-lede); margin: 0 0 26px; text-wrap: pretty; }
 /* the sentence in even lines, so "your home." never stands alone */
 .cover .copy > p:first-child { text-wrap: balance; }
-/* what it costs, under the sentence, set small and upright in the field's ink */
-.cover .copy > .price { font-size: var(--t-small); line-height: var(--lh-lede); margin: -8px 0 24px; }
 
 /* I. The art: a spread, the frame showing the flamingo in its left half,
    pinned there, centred below the running head, while the text scrolls past. */
@@ -539,9 +537,9 @@ h2 { font-weight: 400; text-wrap: balance; }
 .wl-status { margin: 0; font: italic var(--t-small)/var(--lh-lede) var(--serif); color: var(--graphite); outline: none; }
 /* the note under the field says what the address is for: upright, so it reads as a note beside the italic status that replaces it (W-1021) */
 .wl-note { margin: 10px 0 0; font: var(--t-small)/var(--lh-lede) var(--serif); color: var(--graphite); text-wrap: pretty; }
-/* the cover's note says who makes it, with Connecticut's heart centred on its two lines, in the field's ink, set a
-   little apart from the field */
-.cover .wl-note { margin-top: 20px; }
+/* the cover's note is its one line of facts, what it costs and who makes it, with Connecticut's heart, small, in the
+   field's ink, set a little apart from the field */
+.cover .wl-note { margin-top: 20px; font-size: var(--t-fine); }
 .cover .wl-note:not([hidden]) { display: flex; align-items: center; gap: 10px; color: var(--ink); }
 .cover .wl-note > span { text-wrap: balance; }
 .cover .wl-note .icon .solid { fill: currentColor; }
@@ -598,7 +596,7 @@ h2 { font-weight: 400; text-wrap: balance; }
     --W: calc(100vw - 2 * var(--edge));
     --V: calc(100svh - var(--nav));
     /* under 1000px the sentence is set at the body size, so the frame has room beside it */
-    --gnd: 209px; --measure: 400px;
+    --gnd: 166px; --measure: 400px;
     --F: clamp(72px, min((var(--W) - .7511 * var(--gnd)) / 6.3939, (var(--W) - var(--measure) - .7511 * var(--gnd)) / 1.6369,
                          (var(--V) - 112px - var(--gnd)) / 2.773), 240px);
     --ht: calc(2.773 * var(--F) + var(--gnd));       /* the words: the headline's cap line to the note's last baseline */
@@ -613,6 +611,8 @@ h2 { font-weight: 400; text-wrap: balance; }
   .cover h1 { position: absolute; left: 0; top: calc(var(--y0) - .1306 * var(--F)); font-size: var(--F); pointer-events: none; }
   .cover .copy { position: absolute; left: 0; bottom: calc(var(--ch) - var(--y0) - var(--ht) - 6px); width: var(--measure); }
   .cover .copy > p { font-size: var(--t-body); }
+  /* the facts on one line: about the field's width, with the frame well clear of it */
+  .cover .wl-note > span { white-space: nowrap; }
   .frame { top: var(--fy); right: calc(-.1036 * var(--wb)); width: var(--wb); height: var(--hb); }
   .cover::before {
     --hz: calc(var(--fy) + .88 * var(--hb));
@@ -621,16 +621,14 @@ h2 { font-weight: 400; text-wrap: balance; }
   }
 }
 @media (max-width: 820px) and (min-aspect-ratio: 1/1) {
-  .cover { --gnd: 206px; }
+  .cover { --gnd: 163px; }
 }
-/* a small landscape window: the price set tighter, so the words, the headline and the frame still share the screen */
+/* a small landscape window: the sentence set closer to the field, so the words, the headline and the frame still share the screen */
 @media (min-width: 701px) and (max-width: 999px) and (min-aspect-ratio: 1/1) {
-  .cover .copy > .price { margin: -12px 0 18px; font-size: var(--t-fine); line-height: 1.3; }
   .cover .copy > p { margin-bottom: 20px; }
-  .cover .cta .wl-note { font-size: var(--t-fine); }
 }
 @media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
-  .cover { --gnd: 248px; --measure: calc(17.7 * var(--t-lede)); }
+  .cover { --gnd: 186px; --measure: calc(17.7 * var(--t-lede)); }
   .cover .copy > p { font-size: var(--t-lede); }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
@@ -655,7 +653,7 @@ h2 { font-weight: 400; text-wrap: balance; }
     --V: calc(100svh - var(--nav));
     --pad: 40px;
     --g2: 40px;                  /* the frame's foot to the sentence */
-    --words: 254px;              /* the sentence, the price, the waitlist's field and the note under it (243px under 821px) */
+    --words: 191px;              /* the sentence, the waitlist's field and the note under it (180px under 821px) */
     /* (2.673: the headline's cap line to its last baseline, 2.373em, and --g1) */
     --F: min(var(--W) / 5.017, (.65 * var(--V) - 2 * var(--pad) - var(--g2) - var(--words)) / 2.673);
     --g1: calc(.3 * var(--F));   /* the headline's last baseline to the frame's top edge */
@@ -677,7 +675,7 @@ h2 { font-weight: 400; text-wrap: balance; }
   }
 }
 @media (min-width: 701px) and (max-width: 820px) and (aspect-ratio < 1) {
-  .cover { --words: 243px; }
+  .cover { --words: 180px; }
 }
 
 @media (max-width: 820px) {

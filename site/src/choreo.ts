@@ -3,9 +3,9 @@
 // travels between.
 //
 //   hero      the cover's frame, three-quarter on its kickstand on the cover's table
-//   table     turning once on its way down, it leans back on its kickstand on How it
-//             works' table and shows each detection the video hears, pinned while the
-//             song and the photograph scroll past
+//   table     turning once on its way down, within the window, it leans back on its
+//             kickstand on How it works' table and shows each detection the video
+//             hears, pinned while the song and the photograph scroll past
 //   pair      dead-on in the e-paper section, beside the other size, which slides in
 //             from the right as it lands: both pinned while the words scroll past and
 //             a studio light's bar sweeps up their glass, then both refresh together
@@ -46,6 +46,7 @@ const SWAY_IDLE = 20;     // seconds without a scroll before the sway settles
 const LINGER = 0.1;       // viewport heights the pair and the art hold past their pins' release
 const LAND_AT = 0.92;     // the wall's first place is landed in with its bottom this far down the window
 const CONTACT = 8;        // px: the table's shadow comes in over the frame's last this many of descent
+const FOOT_GAP = 24;      // px: the frame lands on the table no lower than this above the window's bottom edge
 const AWAY = 12;          // px of scroll over which the cover's floor shadow goes
 const PAIR_BAR = 0.5;     // viewport heights of scroll over which the light bar sweeps the pair (twice), from its landing
 const PAIR_IN = 0.45;     // the other size slides in over the traveller's flight to the pair from this far through it
@@ -176,11 +177,14 @@ function measureNow(els: Els): Layout {
   if (els.table && els.tablePin) {
     const p = pinned(els.table, els.tablePin);
     const room = els.tableRoom ? pinned(els.tableRoom, els.tablePin).rect : undefined;
-    // it lands as the table comes up level with the video, a little before the table pins, and leaves for the pair
-    // from where it stands as the pin lets go: the table goes up from under it, and it never rides up under the
-    // running head (its flight in crosses How it works' headline: over it)
-    const s0 = after(p.s0 - 0.3 * vh, 0.3);
-    stops.push({ rect: (s) => toScale(p.rect(s)), pose: TABLE, s0, s1: Math.max(s0, p.s1), over: true, spin: true, hold: true, room });
+    // it lands as the table comes up level with the video, a little before the table pins, but not before its foot
+    // is in the window, and it heads for that spot (settled), so its turn never dips below the window to meet a table
+    // still coming up from under it. It leaves for the pair from where it stands as the pin lets go: the table goes
+    // up from under it, and it never rides up under the running head (its flight in crosses How it works'
+    // headline: over it)
+    const footIn = p.box.y + p.box.h - vh + FOOT_GAP;
+    const s0 = after(Math.min(p.s1, Math.max(p.s0 - 0.3 * vh, footIn)), 0.3);
+    stops.push({ rect: (s) => toScale(p.rect(s)), pose: TABLE, s0, s1: Math.max(s0, p.s1), over: true, spin: true, hold: true, settled: true, room });
     tableAt = stops.length - 1;
   }
   if (els.pair && els.pairSlots) {
@@ -243,7 +247,7 @@ function at(l: Layout, s: number): State {
   const stop = stops[i];
   const flying = i > 0 && s < stop.s0;
   const landed = i > landAt || (i === landAt && !flying);
-  let rect: Rect | null, pose: Pose, t = 1, over: boolean, target: Rect | null = null;
+  let rect: Rect | null, pose: Pose, t = 1, over: boolean;
   if (s >= stop.s0 || i === 0) {
     rect = stop.rect(s);
     pose = stop.pose;
@@ -252,7 +256,6 @@ function at(l: Layout, s: number): State {
     const u = clamp01((s - prev.s1) / (stop.s0 - prev.s1));
     t = smooth(u);
     const a = prev.rect(prev.hold ? prev.s1 : s), b = stop.rect(stop.settled ? Math.max(s, stop.s0) : s);
-    target = b;
     if (stop.path === 'drop') {
       // the size arrives first; the place follows, from above
       const k = smooth(clamp01(u / 0.55));
@@ -287,7 +290,8 @@ function at(l: Layout, s: number): State {
   // in only as the frame's foot (the bottom middle of its box) meets the
   // table's, over the last few pixels of the descent (and goes as it lifts off).
   let ground = land >= 1 ? 1 : 0;
-  const table = land > 0 && land < 1 ? (i === tableAt ? target : stops[tableAt].rect(s)) : null;
+  // (the table where it is, not where the frame is heading: it comes up to meet the frame)
+  const table = land > 0 && land < 1 ? stops[tableAt].rect(s) : null;
   if (rect && table) {
     const d = Math.hypot(rect.x + rect.w / 2 - (table.x + table.w / 2), rect.y + rect.h - (table.y + table.h));
     ground = smooth(clamp01(1 - d / CONTACT));

@@ -846,6 +846,21 @@ test('the cover\'s frame lands on the table beside the video, and past the wall 
   await expect(page.locator('canvas.ff3d:not(.empty)')).toHaveCount(0);
 });
 
+test('in a 14-inch laptop\'s window the frame turns within the window on its way to the table, and lands beside the video', async ({ page }) => {
+  // in B&W: Color's taller cover frame starts past the window's edge, and only rises from there
+  await page.setViewportSize({ width: 1512, height: 860 });
+  await page.goto('/?hold=600000&size=10');
+  await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
+  const [t0] = await page.evaluate(() => (window as any).__ff().stops[1]);
+  for (let k = 1; k <= 10; k++) {
+    await page.evaluate((y) => scrollTo(0, y), Math.round((k / 10) * t0));
+    const r = await page.evaluate(() => (window as any).__ff().st.rect);
+    expect(r.y + r.h).toBeLessThanOrEqual(860);
+  }
+  const video = await page.locator('#how video').boundingBox();
+  expect(video!.y + video!.height).toBeLessThanOrEqual(860);
+});
+
 for (const [name, setup] of [
   ['on a phone', async (page: import('@playwright/test').Page) => { await page.setViewportSize({ width: 390, height: 844 }); }],
   ['with reduced motion', async (page: import('@playwright/test').Page) => { await page.emulateMedia({ reducedMotion: 'reduce' }); }],

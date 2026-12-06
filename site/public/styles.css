@@ -163,6 +163,8 @@ h2 { font-weight: 400; text-wrap: balance; }
 .stage.live .poster { opacity: 0; transition: opacity .6s ease; }
 .cover .cta .wl { position: relative; z-index: 2; }
 .cover .copy > p { font-size: var(--t-lede); line-height: var(--lh-lede); margin: 0 0 26px; text-wrap: pretty; }
+/* the sentence in even lines, so "your home." never stands alone */
+.cover .copy > p:first-child { text-wrap: balance; }
 /* what it costs, under the sentence, set small and upright in the field's ink */
 .cover .copy > .price { font-size: var(--t-small); line-height: var(--lh-lede); margin: -8px 0 24px; }
 
@@ -536,6 +538,10 @@ h2 { font-weight: 400; text-wrap: balance; }
 .wl-status { margin: 0; font: italic var(--t-small)/var(--lh-lede) var(--serif); color: var(--graphite); outline: none; }
 /* the note under the field says what the address is for: upright, so it reads as a note beside the italic status that replaces it (W-1021) */
 .wl-note { margin: 10px 0 0; font: var(--t-small)/var(--lh-lede) var(--serif); color: var(--graphite); text-wrap: pretty; }
+/* the cover's note says who makes it, with Connecticut's heart, in the field's ink: it belongs to the field */
+.cover .wl-note:not([hidden]) { display: flex; align-items: flex-start; gap: 10px; color: var(--ink); }
+.cover .wl-note > span { text-wrap: balance; }
+.cover .wl-note .icon .solid { fill: currentColor; }
 .wl [hidden], .wl-dialog [hidden] { display: none; }
 /* (people never see the honeypot; a bot fills it in) */
 .trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

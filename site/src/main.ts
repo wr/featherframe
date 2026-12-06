@@ -387,9 +387,12 @@ new IntersectionObserver(([e]) => {
 
 // The running head's links: each lands its section with its eyebrow (or, without one, its headline) GAP px under
 // the running head, the section's top in the window with room above it — and, where the journey holds the frame for
-// a section (the art, pinned beside its headline), inside that hold.
+// a section (the art, pinned beside its headline), inside that hold. Join the waitlist lands on the cover as it
+// opens, its frame at rest on its table, scrolled only as far as shows the whole signup (a phone's, under its
+// frame), and puts the cursor in its field.
 const GAP = 96;
 const landing = (sec: HTMLElement) => {
+  if (sec.closest('.cover')) return Math.max(0, Math.round(sec.getBoundingClientRect().bottom + scrollY + 24 - innerHeight));
   const nav = document.querySelector('.head')?.getBoundingClientRect().height ?? 0;
   const brow = sec.querySelector('.eyebrow') ?? sec.querySelector('h2') ?? sec;
   let y = brow.getBoundingClientRect().top + scrollY - nav - GAP;
@@ -403,6 +406,7 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
     if (!sec) return;
     e.preventDefault();
     scrollTo({ top: landing(sec), behavior: reduced ? 'auto' : 'smooth' });
+    sec.querySelector<HTMLInputElement>('input[type="email"]')?.focus({ preventScroll: true });
     history.pushState(null, '', a.hash);
   });
 }

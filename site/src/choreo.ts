@@ -3,16 +3,19 @@
 // travels between.
 //
 //   hero      the cover's frame, three-quarter on its kickstand on the cover's table
+//             cycling the species (Color's with a dissolve: its panel's refresh is a
+//             quarter of a minute's flashing, shown on the table and in the pair)
+//   table     turning once on its way down, within the window, it leans back on its
+//             kickstand on How it works' table and shows each detection the video
+//             hears, pinned while the song and the photograph scroll past
 //   pair      dead-on in the e-paper section, beside the other size, which slides in
 //             from the right as it lands: both pinned while the words scroll past and
 //             a studio light's bar sweeps up their glass, then both refresh together
 //             at the panel's own pace, a timer under each (pair-ui.ts)
 //   art       dead-on in the art spread's left half, showing the Wild Turkey, pinned
 //             there while the spread's text scrolls past
-//   wall 1    the gallery wall's empty first place: the still takes over there
-//   wall 12   the wall's last frame tears off as its top meets the running head…
-//   table     …and leans back on its kickstand on III's table, pinned while the
-//             song and the photograph scroll past
+//   wall 1    the gallery wall's empty first place: the still takes over there, and
+//             the journey ends
 //
 // Every stop is an invisible slot on the page with the frame's own aspect, so
 // the layout decides where the frame goes and the frame only follows it; a
@@ -20,20 +23,21 @@
 // holds over a range of scroll; between two stops the frame's box and pose
 // ease (smoothstep) from one to the other, each end still moving with the page
 // as it does at rest — except out of a `hold` stop, whose flight starts from
-// where the frame was when it set off (the hero, the torn-off frame), so the
+// where the frame was when it set off (the hero, the table), so the
 // frame never rides up with the page before it turns for its next stop. Layout is read only on resize and font load; each frame
 // reads scrollY alone. Nothing is drawn while nothing changes.
 //
 // The canvas sits behind the text, except on the three flights that cross it —
-// from the pair to the art spread, down into the wall's first place, and from
-// the wall's last to the table — where the frame passes over the words it
-// flies across, but still under the running head.
+// from the cover down to the table, from the pair to the art spread, and down
+// into the wall's first place — where the frame passes over the words it
+// flies across, but still under the running head; and leaving the table, while
+// it is still in front of the table's room, which would otherwise cover it.
 //
 // The frame that travels is the page's tone's: the 10-inch in sixteen grays
 // for B&W, the 13-inch for Color. The other size is loaded too, soon after the
 // cover (or at once when the tone is switched to it): it is the pair's second
 // frame, and when the tone changes it takes over the journey out of sight, its
-// glass readied first, so it lands in and tears off the wall as the wall's own frames.
+// glass readied first, so it lands in the wall as the wall's own frames.
 import { FLAT, HERO, TABLE, lerpPose, loadFrame, sheenAt, type Frame3D, type Pose, type Rect } from './viewer';
 import { pairPictures, pairUI, type Model } from './pair-ui';
 import type { SiteData, Size } from './card';
@@ -41,11 +45,11 @@ import type { SiteData, Size } from './card';
 const SWAY = 0.06;        // the hero's idle sway, radians
 const SWAY_PERIOD = 14;   // seconds
 const SWAY_IDLE = 20;     // seconds without a scroll before the sway settles
-const ART_LINGER = 0.1;   // viewport heights the art stop holds past its pin's release
+const LINGER = 0.1;       // viewport heights the pair and the art hold past their pins' release
 const LAND_AT = 0.92;     // the wall's first place is landed in with its bottom this far down the window
 const CONTACT = 8;        // px: the table's shadow comes in over the frame's last this many of descent
+const FOOT_GAP = 24;      // px: the frame lands on the table no lower than this above the window's bottom edge
 const AWAY = 12;          // px of scroll over which the cover's floor shadow goes
-const TEAR_GAP = 12;      // px: the wall's last frame tears off with its top this far under the running head
 const PAIR_BAR = 0.5;     // viewport heights of scroll over which the light bar sweeps the pair (twice), from its landing
 const PAIR_IN = 0.45;     // the other size slides in over the traveller's flight to the pair from this far through it
 const PAIR_BEAT = 700;    // ms the pair holds still, landed, before it refreshes by itself
@@ -65,7 +69,7 @@ const lerpRect = (a: Rect, b: Rect, t: number): Rect => ({
 });
 
 /** What the frame shows: on the table, the latest detection (main.ts, <html data-detected>). */
-type Screen = 'cycle' | 'pair' | 'art' | 'last' | 'table';
+type Screen = 'cycle' | 'pair' | 'art' | 'table';
 
 interface Stop {
   /** The frame's box on screen at scroll `s`. */
@@ -79,6 +83,9 @@ interface Stop {
   path?: 'drop';
   /** The flight in crosses the page's text: draw the frame over it. */
   over?: boolean;
+  /** The table's room, a backdrop over the canvas (its pinned slot is a stacking context of its own): a frame flying
+   *  off the table stays over the page while it is still in front of it. */
+  room?: (s: number) => Rect;
   /** The flight out starts from where the frame was at s1, not moving with the page. */
   hold?: boolean;
   /** A light bar sweeps its glass as the page scrolls through its hold… */
@@ -96,10 +103,10 @@ interface Stop {
 
 interface Layout {
   stops: Stop[];
-  /** Stop index after which the frame is the wall's still, not the canvas… */
+  /** The table's stop index (-1 for none). */
+  tableAt: number;
+  /** Stop index after which the frame is the wall's still, not the canvas. */
   landAt: number;
-  /** …until this stop, where it tears off again. */
-  tearAt: number;
   /** The e-paper pair: its stop, the other size's slot beside it at scroll `s`, and the scroll range over which
    *  the other size slides in. */
   pair: { at: number; partner: (s: number) => Rect; in0: number; in1: number } | null;
@@ -155,7 +162,6 @@ function measure(els: Els): Layout {
 function measureNow(els: Els): Layout {
   const vw = document.documentElement.clientWidth;
   const vh = document.documentElement.clientHeight;
-  const nav = els.head ? els.head.getBoundingClientRect().height : 0;
   const stops: Stop[] = [];
   // The cover and the table draw the frames to scale: the 10.3-inch stands smaller than the 13-inch
   // (295 mm tall to 371 mm), on the same spot.
@@ -166,10 +172,23 @@ function measureNow(els: Els): Layout {
   };
   const hero = toScale(heroRect(els.stage.getBoundingClientRect(), scrollY));
   stops.push({ rect: scrolled(hero), pose: HERO, s0: -Infinity, s1: 0, hold: true });
-  let landAt = Infinity, tearAt = Infinity;
+  let tableAt = -1, landAt = Infinity;
   let pair: Layout['pair'] = null;
   const after = (s: number, min: number) => Math.max(s, stops[stops.length - 1].s1 + min * vh);
 
+  if (els.table && els.tablePin) {
+    const p = pinned(els.table, els.tablePin);
+    const room = els.tableRoom ? pinned(els.tableRoom, els.tablePin).rect : undefined;
+    // it lands as the table comes up level with the video, a little before the table pins, but not before its foot
+    // is in the window, and it heads for that spot (settled), so its turn never dips below the window to meet a table
+    // still coming up from under it. It leaves for the pair from where it stands as the pin lets go: the table goes
+    // up from under it, and it never rides up under the running head (its flight in crosses How it works'
+    // headline: over it)
+    const footIn = p.box.y + p.box.h - vh + FOOT_GAP;
+    const s0 = after(Math.min(p.s1, Math.max(p.s0 - 0.3 * vh, footIn)), 0.3);
+    stops.push({ rect: (s) => toScale(p.rect(s)), pose: TABLE, s0, s1: Math.max(s0, p.s1), over: true, spin: true, hold: true, settled: true, room });
+    tableAt = stops.length - 1;
+  }
   if (els.pair && els.pairSlots) {
     // the tone's frame in its slot, the other size in the one beside it: both pinned together
     const t = tone();
@@ -177,7 +196,7 @@ function measureNow(els: Els): Layout {
     const q = pinned(els.pairSlots[t === '10' ? '13' : '10'], els.pair);
     // it lands as the pair pins, and it stays a moment after the pin lets go, going up with the page
     const s0 = after(p.s0, 0.3);
-    const s1 = Math.max(s0, p.s1 + ART_LINGER * vh);
+    const s1 = Math.max(s0, p.s1 + LINGER * vh);
     const from = stops[stops.length - 1].s1;
     stops.push({ rect: p.rect, pose: FLAT, s0, s1, bar: true, barSpan: PAIR_BAR * vh, section: 'epaper', settled: true });
     pair = { at: stops.length - 1, partner: q.rect, in0: from + PAIR_IN * (s0 - from), in1: s0 };
@@ -187,29 +206,19 @@ function measureNow(els: Els): Layout {
     const s0 = after(p.s0, 0.3);
     // it stays a moment after the spread lets go of it, going up with the page, before it sets off
     // (its flight in crosses the art's headline as it comes up: over it, W-916)
-    stops.push({ rect: p.rect, pose: FLAT, s0, s1: Math.max(s0, p.s1 + ART_LINGER * vh), section: 'art', over: true });
+    stops.push({ rect: p.rect, pose: FLAT, s0, s1: Math.max(s0, p.s1 + LINGER * vh), section: 'art', over: true });
   }
-  if (els.first && els.last) {
+  if (els.first) {
     // the wall's frames as drawn: in B&W, each still is scaled to the 10-inch's true size
     const b1 = pageBox(els.first);
     // it lands as the wall's first row comes up to the bottom of the window
     const s = after(b1.y + b1.h - LAND_AT * vh, 0.35);
     stops.push({ rect: scrolled(b1), pose: FLAT, s0: s, s1: s, path: 'drop', over: true });
     landAt = stops.length - 1;
-    const b12 = pageBox(els.last);
-    // it tears off as its top comes up to just under the running head, and leaves from there
-    const t = after(b12.y - (nav + TEAR_GAP), 0.2);
-    stops.push({ rect: scrolled(b12), pose: FLAT, s0: t, s1: t, hold: true });
-    tearAt = stops.length - 1;
-    if (els.table && els.tablePin) {
-      const p = pinned(els.table, els.tablePin);
-      // it lands as the table comes up level with the video, a little before the table pins
-      stops.push({ rect: (s) => toScale(p.rect(s)), pose: TABLE, s0: after(p.s0 - 0.3 * vh, 0.3), s1: Infinity, over: true, spin: true });
-    }
   }
   const last = stops[stops.length - 1];
   if (last.s1 < Infinity) last.s1 = Infinity;
-  return { stops, landAt, tearAt, pair, vw, vh };
+  return { stops, tableAt, landAt, pair, vw, vh };
 }
 
 interface State {
@@ -220,28 +229,27 @@ interface State {
   /** The light bar on the glass, 0 (below it) … 1 (above it), or null for none. */
   bar: number | null;
   landed: boolean;
-  torn: boolean;
   /** Drawn over the page's text. */
   over: boolean;
   /** What the glass should show, or null to leave it as it is (hysteresis). */
   screen: Screen | null;
   /** 0 at the hero, 1 once the frame has left it. */
   lift: number;
-  /** 0 until the frame sets off for the table, 1 once it is on it. */
+  /** 0 off the table, 1 on it, and between as it flies down to it or up off it. */
   land: number;
   /** The table's shadow, 0–1: only as the frame's foot meets the table, over its last CONTACT px. */
   ground: number;
 }
 
 function at(l: Layout, s: number): State {
-  const { stops, landAt, tearAt } = l;
+  const { stops, tableAt, landAt } = l;
   let i = 0;
   while (i < stops.length - 1 && s > stops[i].s1) i++;
   // now s <= stops[i].s1: holding at i, or travelling into it from i - 1
   const stop = stops[i];
-  const landed = i > landAt || (i === landAt && s >= stop.s0);
-  const torn = i > tearAt || (i === tearAt && s >= stop.s0);
-  let rect: Rect | null, pose: Pose, t = 1, over: boolean, target: Rect | null = null;
+  const flying = i > 0 && s < stop.s0;
+  const landed = i > landAt || (i === landAt && !flying);
+  let rect: Rect | null, pose: Pose, t = 1, over: boolean;
   if (s >= stop.s0 || i === 0) {
     rect = stop.rect(s);
     pose = stop.pose;
@@ -250,7 +258,6 @@ function at(l: Layout, s: number): State {
     const u = clamp01((s - prev.s1) / (stop.s0 - prev.s1));
     t = smooth(u);
     const a = prev.rect(prev.hold ? prev.s1 : s), b = stop.rect(stop.settled ? Math.max(s, stop.s0) : s);
-    target = b;
     if (stop.path === 'drop') {
       // the size arrives first; the place follows, from above
       const k = smooth(clamp01(u / 0.55));
@@ -263,33 +270,37 @@ function at(l: Layout, s: number): State {
   }
   // (held at the table too: its pinned slot is a stacking context of its own, backdrop and all)
   over = !!stop.over;
+  const room = flying ? stops[i - 1].room?.(s) : undefined;
+  if (!over && room && rect && rect.x < room.x + room.w && room.x < rect.x + rect.w && rect.y < room.y + room.h && room.y < rect.y + rect.h) over = true;
   const fromHero = i === 0 ? 0 : i === 1 && s < stop.s0 ? t : 1;
-  if (landed && !torn) rect = null;
-  // The glass: the species cycle at the hero; at the pair, what it arrived with, until the pair refreshes (the
-  // pair's own, below); the Wild Turkey at the art spread and on to the wall, the wall's last print when it tears
-  // off, the latest detection on the table. A refresh is never drawn in flight: each stop's picture arrives once
-  // the frame is (all but) still there.
+  if (landed) rect = null;
+  // The glass: the species cycle at the hero; the latest detection on the table; at the pair, what it arrived with,
+  // until the pair refreshes (the pair's own, below); the Wild Turkey at the art spread and on to the wall. A refresh
+  // is never drawn in flight: each stop's picture arrives once the frame is (all but) still there, the table's once
+  // it has landed.
   let screen: Screen | null;
   const pairAt = l.pair ? l.pair.at : -1;
-  if (i === 0 || (i === 1 && s < stop.s0)) screen = fromHero >= 0.97 ? (pairAt === 1 ? 'pair' : 'art') : fromHero <= 0.3 ? 'cycle' : null;
+  if (i === 0) screen = 'cycle';
+  else if (i === 1 && flying) screen = fromHero <= 0.3 ? 'cycle' : fromHero < 0.97 || i === tableAt ? null : i === pairAt ? 'pair' : 'art';
+  else if (i === tableAt) screen = 'table';
+  // off the table, or the pair: what it left with, until the frame has landed
+  else if (flying && (i === tableAt + 1 || i === pairAt + 1)) screen = null;
   else if (i === pairAt) screen = 'pair';
-  else if (i === pairAt + 1 && s < stop.s0) screen = null;
-  else if (!torn) screen = landed ? null : 'art';
-  else if (i > tearAt + 1 || (i === tearAt + 1 && s >= stop.s0)) screen = 'table';
-  else if (i === tearAt) screen = 'last';
-  else screen = 'last'; // (on its way to the table: the table's picture waits for the landing)
-  const land = i > tearAt + 1 ? 1 : i === tearAt + 1 ? (s >= stop.s0 ? 1 : t) : 0;
+  else screen = landed ? null : 'art';
+  const land = i === tableAt ? (flying ? t : 1) : i === tableAt + 1 && flying ? 1 - t : 0;
   // The shadow is the table's: none while the frame is in the air, and it comes
   // in only as the frame's foot (the bottom middle of its box) meets the
-  // table's, over the last few pixels of the descent.
+  // table's, over the last few pixels of the descent (and goes as it lifts off).
   let ground = land >= 1 ? 1 : 0;
-  if (land > 0 && land < 1 && rect && target) {
-    const d = Math.hypot(rect.x + rect.w / 2 - (target.x + target.w / 2), rect.y + rect.h - (target.y + target.h));
+  // (the table where it is, not where the frame is heading: it comes up to meet the frame)
+  const table = land > 0 && land < 1 ? stops[tableAt].rect(s) : null;
+  if (rect && table) {
+    const d = Math.hypot(rect.x + rect.w / 2 - (table.x + table.w / 2), rect.y + rect.h - (table.y + table.h));
     ground = smooth(clamp01(1 - d / CONTACT));
   }
   const span = Math.min(stop.barSpan ?? Infinity, stop.s1 - stop.s0);
   const bar = stop.bar && span > 0 && s >= stop.s0 && s <= stop.s0 + span ? (s - stop.s0) / span : null;
-  return { rect, pose: { ...pose, ground }, sway: 1 - fromHero, bar, landed, torn, over, screen, lift: fromHero, land, ground };
+  return { rect, pose: { ...pose, ground }, sway: 1 - fromHero, bar, landed, over, screen, lift: fromHero, land, ground };
 }
 
 /** The pair's other size at scroll `s`: its box, sliding in level from past the window's right edge to where the
@@ -304,7 +315,6 @@ function partnerAt(l: Layout, s: number): { rect: Rect | null; in: number } {
 }
 
 interface Els {
-  head: HTMLElement | null;
   stage: HTMLElement;
   /** The e-paper pair's pin, and its two frames' slots. */
   pair: HTMLElement | null;
@@ -312,8 +322,9 @@ interface Els {
   art: HTMLElement | null;
   wall: HTMLElement | null;
   first: HTMLElement | null;
-  last: HTMLElement | null;
   table: HTMLElement | null;
+  /** The table's room around its slot (.table). */
+  tableRoom: HTMLElement | null;
   tablePin: HTMLElement | null;
 }
 
@@ -332,15 +343,14 @@ export async function startPage(data: SiteData, hero: Model, opts: {
   const images = [...document.querySelectorAll<HTMLElement>('.wall .cat .im img')];
   const table = document.getElementById('table-slot');
   const els: Els = {
-    head: document.querySelector('.head'),
     stage: document.getElementById('stage')!,
     pair: document.getElementById('pair'),
     pairSlots: null,
     art: document.getElementById('art-slot'),
     wall: document.querySelector('.wall'),
     first: images[0] ?? null,
-    last: images[images.length - 1] ?? null,
     table,
+    tableRoom: table?.closest<HTMLElement>('.table') ?? null,
     tablePin: table?.closest<HTMLElement>('.pin') ?? null,
   };
   {
@@ -351,9 +361,8 @@ export async function startPage(data: SiteData, hero: Model, opts: {
   const ui = els.pair ? pairUI() : null;
   /** The detection on the table (main.ts): the species' own screen, as the hero cycle draws it. */
   const detected = () => root.dataset.detected || 'cardinal';
-  const screensOf = (size: Size): Record<'art' | 'last' | 'table', string | undefined> => ({
+  const screensOf = (size: Size): Record<'art' | 'table', string | undefined> => ({
     art: size.wall?.[0],
-    last: size.wall?.[size.wall.length - 1],
     table: size.screens.find((f) => f.includes(`-${detected()}.`)),
   });
   const detections = (size: Size) => size.screens.filter((f) => /-(cardinal|eastern-bluebird|tufted-titmouse|black-capped-chickadee)\./.test(f));
@@ -364,6 +373,7 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     st: at(layout, scrollY), floor: Object.values(frames).some((f) => f!.floor), stops: layout.stops.map((x) => [x.s0, x.s1, x.rect(scrollY)]),
     pair: layout.pair && { at: layout.pair.at, partner: partnerAt(layout, scrollY), active },
     glass: Object.fromEntries(Object.entries(frames).map(([m, f]) => [m, f!.refresh.onGlass()])),
+    progress: Object.fromEntries(Object.entries(frames).map(([m, f]) => [m, f!.refresh.progress()])),
   });
   /** The frames: the cover's, and the other size, the pair's second frame, which takes over the journey when the tone is switched to it. */
   const frames: Partial<Record<Model, Frame3D>> = {};
@@ -402,7 +412,6 @@ export async function startPage(data: SiteData, hero: Model, opts: {
 
   const applyClasses = (st: State) => {
     els.wall?.classList.toggle('landed', st.landed);
-    els.wall?.classList.toggle('torn', st.torn);
   };
   const applyScreen = (m: Model, st: State) => {
     const frame = frames[m];
@@ -421,8 +430,10 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     // the 10-inch only ever travels: it has no cycle of its own, so it shows the art stop's
     // each frame has its own cycle (the same species, in its own panel's drawing)
     const src = want2 === 'cycle' ? null : screensOf(data.sizes[m])[want2];
-    // A new detection arrives at the panel's own pace, as it would at home; a change a scroll asks for, quickly
-    if (src !== undefined) frame.refresh.show(src, instant ? 'instant' : want2 === 'table' ? 'panel' : 'quick');
+    // A new detection arrives at the panel's own pace, as it would at home; a change a scroll asks for, quickly; and
+    // back at the cover, the 13.3-inch dissolves to its cycle (its refresh is never drawn there)
+    const colourCover = want2 === 'cycle' && data.sizes[m].waveform === 'spectra6';
+    if (src !== undefined) frame.refresh.show(src, instant ? 'instant' : want2 === 'table' ? 'panel' : colourCover ? 'fade' : 'quick');
   };
   const loadOther = () => {
     if (loadingOther) return;
@@ -495,7 +506,7 @@ export async function startPage(data: SiteData, hero: Model, opts: {
         // both are there already: they change places
         ready = true;
       } else {
-        const src = screen === 'table' ? sc.table : screen === 'last' ? sc.last : sc.art;
+        const src = screen === 'table' ? sc.table : sc.art;
         if (frames[want]!.refresh.showing() === src) ready = true;
         else if (src && queued !== src) { frames[want]!.refresh.show(src, 'instant'); queued = src; }
       }
@@ -514,11 +525,17 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     }
     const frame = frames[active]!;
     applyScreen(active, st);
-    // Leaving the pair for the art spread, the frame flies over the art's headline: a refresh still under way
-    // there (the colour one, or a jump from the running head) finishes before it goes, not in flight.
+    // Leaving the table (down for the pair, or up for the cover), or the pair for the art spread (over the art's
+    // headline), a refresh still under way there (a detection's, the colour one, or a jump from the running head)
+    // finishes before the frame goes, not in flight; and the colour one is never drawn on the cover, even after a
+    // jump straight to it.
     const pairStop = layout.pair ? layout.stops[layout.pair.at] : undefined;
     const artStop = layout.pair ? layout.stops[layout.pair.at + 1] : undefined;
-    if (pairStop && artStop && scrollY > pairStop.s1 && scrollY < artStop.s0) frame.refresh.hurry(250);
+    const tableStop = layout.tableAt >= 0 ? layout.stops[layout.tableAt] : undefined;
+    const pastTable = layout.tableAt >= 0 ? layout.stops[layout.tableAt + 1] : undefined;
+    if ((pairStop && artStop && scrollY > pairStop.s1 && scrollY < artStop.s0)
+      || (tableStop && pastTable && scrollY > tableStop.s1 && scrollY < pastTable.s0)
+      || (tableStop && scrollY < tableStop.s0 && (st.lift > 0.3 || data.sizes[active].waveform === 'spectra6'))) frame.refresh.hurry(250);
     // The pair's other size: on its way in, or beside the traveller. Its glass is matched to the traveller's
     // (out of sight, as it comes on the window) before it is drawn.
     const pm = partnerOf(active), pf = frames[pm];
@@ -643,7 +660,7 @@ export async function startPage(data: SiteData, hero: Model, opts: {
     document.removeEventListener('ff-tone', onTone);
     document.removeEventListener('ff-detect', request);
     els.wall?.removeEventListener('transitionend', relayout);
-    els.wall?.classList.remove('landed', 'torn');
+    els.wall?.classList.remove('landed');
     els.stage.classList.remove('live');
     root.style.removeProperty('--away');
     root.style.removeProperty('--land');

@@ -55,7 +55,7 @@ export type Waveform = 'gc16' | 'spectra6';
  *  light, faintly cool gray (#e7e9e7 on screen), as e-paper is beside the mat, and its inks as dark and as saturated
  *  as the picture's own. The 3D frame's screen (viewer.ts) and the flat pair's glass (flat-pair.ts) both. */
 export const SCREEN_WHITE = [0.8, 0.805, 0.795] as const;
-export type ShowHow = 'panel' | 'quick' | 'instant';
+export type ShowHow = 'panel' | 'quick' | 'instant' | 'fade';
 
 /** What the product frontmatter's `screenRefresh` says: the waveform, and the
  *  plates to refresh to after the still, in order (the loop returns to it). */
@@ -78,9 +78,11 @@ export interface EpaperRefresh {
    *  cycle, refreshing to the plate it left. `how`: 'panel' refreshes at the
    *  panel's own pace, as the cycle does (a new detection); 'quick' runs the
    *  panel's own waveform in about QUICK_MS, for a change a scroll asks for;
-   *  'instant' skips the waveform, for a frame nobody can see change. */
+   *  'fade' dissolves to it (FADE); 'instant' skips the waveform, for a frame
+   *  nobody can see change. */
   show(src: string | null, how?: ShowHow): void;
-  /** A refresh under way finishes within about `ms` from now (its waveform, faster): for a frame about to fly. */
+  /** A refresh under way finishes within about `ms` from now (its waveform, faster): for a frame about to fly. A
+   *  dissolve is left as it is: it is already short. */
   hurry(ms: number): void;
   /** Load `src` ahead of a show(), so an instant one has it to hand. */
   prepare(src: string): void;
@@ -245,6 +247,11 @@ const WAVEFORMS: Record<Waveform, WaveformSpec> = {
   },
 };
 
+/** A dissolve, not a panel's refresh: the old picture crossing to the new one, every texel together. The cover's
+ *  colour frame changes picture this way (cycle: 'fade'), since its panel's own refresh is a quarter of a minute of
+ *  flashing that means nothing without the page's account of it. */
+const FADE: WaveformSpec = { blend: 1200, spread: 0, phases: [{ ms: 1200, from: 'new', settled: true, arrives: true }] };
+
 const VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -364,6 +371,8 @@ export function createEpaperRefresh(opts: {
   holdMs?: number;
   /** Run every refresh this many times faster (tests). */
   speed?: number;
+  /** How the cycle's own refreshes run: at the panel's pace (the default), or as a dissolve. */
+  cycle?: 'panel' | 'fade';
 }): EpaperRefresh {
   const { renderer, first, spec, wake, motionOk } = opts;
   const hold = opts.holdMs ?? HOLD_MS;
@@ -461,9 +470,9 @@ export function createEpaperRefresh(opts: {
   // The steps a refresh walks: the old plate as it was, then the phases. A
   // pixel is only ever between two neighbouring steps, so the shader gets the
   // pair around the nearest boundary.
-  interface Run { name: Waveform; spec: WaveformSpec; steps: Phase[]; starts: number[]; total: number; arriveAt: number; rate: number }
-  const timing = (name: Waveform, rate = 1): Run => {
-    const w = WAVEFORMS[name];
+  interface Run { name: Waveform | 'fade'; spec: WaveformSpec; steps: Phase[]; starts: number[]; total: number; arriveAt: number; rate: number }
+  const timing = (name: Waveform | 'fade', rate = 1): Run => {
+    const w = name === 'fade' ? FADE : WAVEFORMS[name];
     const starts: number[] = [];
     // The first boundary waits until even the earliest pixel's crossing starts
     // after 0, so a refresh opens on the old plate rather than halfway out of it.
@@ -481,6 +490,9 @@ export function createEpaperRefresh(opts: {
   /** The panel's own refresh (the cycle's and a 'panel' show()), and its quick one (a 'quick' show()). */
   const own = timing(spec.waveform, speed);
   const quick = timing(spec.waveform, Math.max(speed, own.total / QUICK_MS));
+  /** A dissolve (a 'fade' show(), and the cycle's when it asks for one). */
+  const fade = timing('fade', speed);
+  const cycleRun = opts.cycle === 'fade' ? fade : own;
   /** How the show()n picture on its way is to arrive. */
   let how: ShowHow = 'quick';
   let run = own;
@@ -489,7 +501,8 @@ export function createEpaperRefresh(opts: {
     const u = material.uniforms;
     u.uBlend.value = r.spec.blend;
     u.uSpread.value = r.spec.spread;
-    u.uSpectra.value = r.name === 'spectra6' ? 1 : 0;
+    // (a dissolve is a whole-sheet crossing too)
+    u.uSpectra.value = r.name === 'gc16' ? 0 : 1;
   };
   useRun(own);
   const setPhase = (suffix: 'A' | 'B', p: Phase) => {
@@ -641,8 +654,8 @@ export function createEpaperRefresh(opts: {
         }
         // The refresh opens at 0 whatever the gap since the loop last ran.
         mode = 'refresh';
-        // a show()n picture comes in as show() was asked; the cycle by the panel's own pace
-        useRun(urgent() && how === 'quick' ? quick : own);
+        // a show()n picture comes in as show() was asked; the cycle by the panel's own pace, or as a dissolve
+        useRun(urgent() ? (how === 'quick' ? quick : how === 'fade' ? fade : own) : cycleRun);
         clock = 0;
         arrived = false;
         incoming = next();
@@ -691,7 +704,7 @@ export function createEpaperRefresh(opts: {
       ensure(slotFor(src));
     },
     hurry(ms) {
-      if (mode !== 'refresh') return;
+      if (mode !== 'refresh' || run.name === 'fade') return;
       const rate = (run.total - clock) / Math.max(1, ms);
       if (rate > run.rate) useRun(timing(run.name, rate));
     },

@@ -1,6 +1,7 @@
 // The signup for Featherframe while it gathers interest (W-1017, W-1020): each form.wl posts its address to the shop's
 // /api/waitlist, then opens the one follow-up dialog (which size) with the token the answer carries. A port of the
 // shop's src/lib/waitlist-form.ts. Turnstile loads only once someone starts on a form.
+import { noteVisit } from './visit';
 
 // The Turnstile widget shared with shop.wells.ee (W-1016). It allows only featherframe.app and shop.wells.ee, so
 // anywhere else (a local build, the tests) there is no widget and no token, which the live shop refuses.
@@ -112,6 +113,8 @@ export function turnstileWidget(host: HTMLElement, sitekey: string | undefined, 
 }
 
 export function initWaitlist(root: ParentNode = document): void {
+  // Noted at load, so the tab keeps where this visit came from (src/visit.ts).
+  const visit = noteVisit();
   const dialog = root.querySelector<HTMLDialogElement>('dialog.wl-dialog');
   const details = dialog?.querySelector<HTMLFormElement>('form.wl-details') ?? null;
   // The details token from the latest signup, and the status line of the form that opened the dialog (focus returns there).
@@ -145,6 +148,8 @@ export function initWaitlist(root: ParentNode = document): void {
             slug: 'featherframe',
             email,
             source: 'featherframe',
+            // Where this visit came from, which the shop keeps with the signup (shop W-1114).
+            ...(visit ? { src: visit.src, ...(visit.campaign ? { campaign: visit.campaign } : {}) } : {}),
             website: form.querySelector<HTMLInputElement>('input[name="website"]')?.value ?? '',
             turnstile,
           }),

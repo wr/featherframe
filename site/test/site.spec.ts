@@ -380,7 +380,9 @@ test('the waitlist signs up, then asks which size', async ({ page }) => {
   await page.fill('#wl-hero-email', 'ada@example.com');
   await page.click('.cover .wl button[type=submit]');
   await expect.poll(() => signups.length).toBe(1);
-  expect(signups[0]).toMatchObject({ slug: 'featherframe', source: 'featherframe', email: 'ada@example.com', website: '', turnstile: '' });
+  // a typed address is a direct visit, and sends no campaign
+  expect(signups[0]).toMatchObject({ slug: 'featherframe', source: 'featherframe', email: 'ada@example.com', src: 'direct', website: '', turnstile: '' });
+  expect(signups[0]).not.toHaveProperty('campaign');
   await expect(page.locator('.cover .wl-status')).toHaveText('You will be emailed when Featherframe is available.');
   await expect(page.locator('.cover .wl .field')).toBeHidden();
   // the status line says it again, so the note under the field goes (W-1021)
@@ -405,6 +407,25 @@ test('the waitlist signs up, then asks which size', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(page.locator('.cover .wl-status')).toBeFocused();
   await expect(page).toHaveURL(/127\.0\.0\.1:4321\/$/);
+});
+
+test('a signup says where its visit came from, kept through the tab', async ({ page }) => {
+  const signups: Record<string, unknown>[] = [];
+  await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'open' }, signups);
+  // a link from ChatGPT carries its tag; a later load from this site keeps the visit's source
+  await page.goto('/?utm_source=chatgpt.com&utm_campaign=Answers');
+  await page.goto('/', { referer: 'http://127.0.0.1:4321/?utm_source=chatgpt.com' });
+  await page.fill('#wl-hero-email', 'ada@example.com');
+  await page.click('.cover .wl button[type=submit]');
+  await expect.poll(() => signups.length).toBe(1);
+  expect(signups[0]).toMatchObject({ src: 'chatgpt-com', campaign: 'answers' });
+  // a link from another site starts a new visit
+  await page.goto('/', { referer: 'https://www.google.com/' });
+  await page.fill('#wl-hero-email', 'ada@example.com');
+  await page.click('.cover .wl button[type=submit]');
+  await expect.poll(() => signups.length).toBe(2);
+  expect(signups[1]).toMatchObject({ src: 'google' });
+  expect(signups[1]).not.toHaveProperty('campaign');
 });
 
 test('the waitlist\'s Skip closes the questions unanswered', async ({ page }) => {

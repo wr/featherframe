@@ -262,6 +262,8 @@ h2 { font-weight: 400; text-wrap: balance; }
 /* Chapters */
 .sec { margin-top: var(--s-chapter); }
 .mega { margin: 0 0 0 -.04em; max-width: 13ch; }
+/* "for every song." stays whole, on its own line */
+#how .mega i { white-space: nowrap; }
 
 /* II. From the collection: a gallery wall of frames, seen dead-on */
 .tone.pill { position: fixed; top: calc(var(--nav) + 14px); right: var(--edge); z-index: 21; display: inline-flex; padding: 3px; border-radius: var(--radius);

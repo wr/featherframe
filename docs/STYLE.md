@@ -176,6 +176,8 @@ What the glass says when there is no picture: boot, pairing, errors, toasts.
 - Sell what it does for the owner, not what is plainly visible in the photo
   ("WALNUT, GLASS, E-PAPER" says nothing).
 - Say "illustrations" or "Audubon's paintings", not "plates".
+- Say "a nearby listening station", not "a detection source": that is the
+  webapp's name for the setting.
 - Literal sentences: "it shows the latest bird your station heard", not "it
   brings your backyard to the wall".
 - The Voice rules above apply in full, the AI tics above all.

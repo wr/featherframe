@@ -1545,10 +1545,10 @@ test('on a phone the links land under the slimmer head too', async ({ page }) =>
   await expect(page.locator('.cover .cta')).toBeInViewport({ ratio: 1 });
 });
 
-// Color's cover frame is the 13.3-inch, taller than B&W's: where a laptop's window is too short for it to scale, it
-// stands farther back, on the first screen and under the switch, never smaller than B&W's
+// the cover's frames stand at their true sizes: one box, the 13.3-inch's, whichever the page shows, on the first screen
+// and under the switch
 for (const [w, h] of [[1512, 860], [1440, 800], [1366, 768], [1280, 720], [1920, 1080]]) {
-  test(`at ${w} × ${h} Color's cover frame is on the first screen, under the switch`, async ({ page }) => {
+  test(`at ${w} × ${h} the cover's frames stand at their true sizes, on the first screen, under the switch`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto('/?size=10');
     await page.evaluate(() => document.fonts.ready);
@@ -1557,10 +1557,9 @@ for (const [w, h] of [[1512, 860], [1440, 800], [1366, 768], [1280, 720], [1920,
     await expect(page.locator('html')).toHaveAttribute('data-tone', '13');
     const box = (await page.locator('.cover .frame').boundingBox())!;
     const pill = (await page.locator('.tone.pill').boundingBox())!;
+    for (const k of ['x', 'y', 'width', 'height'] as const) expect(Math.abs(box[k] - bw[k]), k).toBeLessThan(1);
     expect(box.y + .026 * box.height).toBeGreaterThan(pill.y + pill.height);
     expect(box.y + box.height).toBeLessThanOrEqual(h);
-    // its top edge to its foot, .9354 of its box; B&W's .7379 of its own
-    expect(.9354 * box.height).toBeGreaterThanOrEqual(.7379 * bw.height - 1);
   });
 }
 
@@ -1719,8 +1718,8 @@ for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 800], [1024, 768]]) {
   });
 }
 
-// The cover's headline, sentence and frame are one unit, measured on the B&W frame (drawn to scale in the 13.3-inch's
-// box: its top edge .2235 down it, its foot .9614, its right side .1036 in). EB Garamond's cap line is .1306em under
+// The cover's headline, sentence and frame are one unit. Both frames stand at their true sizes in the 13.3-inch's box:
+// Color's top edge is .026 down it; B&W's foot is .9614 down it, its right side .1036 in. EB Garamond's cap line is .1306em under
 // the h1's top at line-height .86, the second line's .86em lower, the third's baseline 2.5036em down.
 // The words end in the note under the signup field: its last baseline is the frame's foot. EB Garamond's content area
 // is 1.3057em and its descent .2993em, so the baseline is the half-leading and the descent above the box's bottom.
@@ -1734,7 +1733,7 @@ const coverLines = () => {
   const copy = document.querySelector('.cover .copy')!.getBoundingClientRect();
   return {
     cap1: top + .1306 * F, cap2: top + .9906 * F, base3: top + 2.5036 * F,
-    bwTop: f.top + .2235 * f.height, feet: f.top + .9614 * f.height, bwRight: f.right - .1036 * f.width, boxLeft: f.left,
+    topEdge: f.top + .026 * f.height, feet: f.top + .9614 * f.height, bwRight: f.right - .1036 * f.width, boxLeft: f.left,
     fieldFoot: field.bottom, noteTop: noteBox.top,
     noteFoot: noteBox.bottom - ((parseFloat(ncs.lineHeight) - 1.3057 * nfs) / 2 + .2993 * nfs),
     copyTop: copy.top, copyRight: copy.right, copyBottom: copy.bottom,
@@ -1742,8 +1741,8 @@ const coverLines = () => {
   };
 };
 
-// a landscape window: the headline's cap line is the frame's top edge (narrower than 1100px, its second line's), the
-// signup note's last baseline the frame's foot (the field above it), the frame's right edge the content's, the sentence
+// a landscape window: the headline's cap line is Color's frame's top edge (narrower than 1100px, its second line's), the
+// signup note's last baseline B&W's frame's foot (the field above it), B&W's right edge the content's, the sentence
 // clear of the frame, and all of it on the first screen (W-916, W-1021)
 for (const [w, h, line] of [[1440, 900, 1], [1920, 1080, 1], [1600, 645, 1], [1250, 1000, 1], [1280, 800, 1], [1024, 768, 2], [900, 700, 2]] as const) {
   test(`at ${w} × ${h} the cover's headline, sentence and frame share their lines`, async ({ page }) => {
@@ -1751,7 +1750,7 @@ for (const [w, h, line] of [[1440, 900, 1], [1920, 1080, 1], [1600, 645, 1], [12
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     const g = await page.evaluate(coverLines);
-    expect(Math.abs((line === 1 ? g.cap1 : g.cap2) - g.bwTop)).toBeLessThan(2);
+    expect(Math.abs((line === 1 ? g.cap1 : g.cap2) - g.topEdge)).toBeLessThan(2);
     expect(Math.abs(g.noteFoot - g.feet)).toBeLessThan(2);
     expect(g.fieldFoot).toBeLessThanOrEqual(g.noteTop);
     expect(Math.abs(g.bwRight - g.contentRight)).toBeLessThan(2);
@@ -1768,8 +1767,8 @@ for (const [w, h] of [[943, 1333], [1100, 1300], [834, 1194], [768, 1024]]) {
     await page.goto('/');
     await page.evaluate(() => document.fonts.ready);
     const g = await page.evaluate(coverLines);
-    expect(g.bwTop).toBeGreaterThan(g.base3);
-    expect(g.bwTop - g.base3).toBeLessThan(80);
+    expect(g.topEdge).toBeGreaterThan(g.base3);
+    expect(g.topEdge - g.base3).toBeLessThan(80);
     expect(g.copyTop).toBeGreaterThan(g.feet);
     expect(g.fieldFoot).toBeLessThanOrEqual(g.noteTop);
     expect(g.copyBottom).toBeLessThanOrEqual(g.vh);

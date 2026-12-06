@@ -578,50 +578,42 @@ h2 { font-weight: 400; text-wrap: balance; }
   .head nav a.sc { letter-spacing: .14em; }
 }
 
-/* A landscape (or square) window: the headline, the sentence with the waitlist under it, and the frame are one unit, measured on the
-   B&W frame, the one the page opens on. The headline's cap line is the frame's top edge (from 1100px; narrower, the
-   second line's), the note under the waitlist's field has its last baseline on its foot on the table, and the frame's right edge is the content's.
-   The headline is as large as the window lets the three be; the unit sits a little above the middle of the first
-   screen.
+/* A landscape (or square) window: the headline, the sentence with the waitlist under it, and the frame are one unit.
+   The two frames stand at their true sizes in one box, the 13.3-inch's (975 × 1244 of the poster), whichever the page
+   shows: Color's, the larger, has its top edge on the headline's cap line (from 1100px; narrower, the second line's),
+   and B&W's stands to scale on the same table, its foot (the corner nearer the words) on the last baseline of the note
+   under the waitlist's field, its right edge the content's (Color's reaches past it). The headline is as large as the
+   window lets the three be; the unit sits a little above the middle of the first screen.
    The numbers: EB Garamond's cap height is .653em, so at line-height .86 the cap line is .1306em below the h1's top
    and the third baseline 2.373em below the cap line; the sentence starts .4em under it. "Meet the birds" is 5.017em
    wide, the widest line, and "neighborhood." 4.757em, the widest beside the frame under 1100px; .2em clears each of
-   the frame's box. The box is the 13.3-inch's (975 × 1244 of the
-   poster); the B&W frame is drawn to scale in it, its top edge .2235 down the box, its foot (the corner nearer the
-   words) .9614, its sides .1026 and .1036 in: so its height is .7379 of the box's, and the box's width .9521 of the
-   frame's height once its right edge is the content's. --gnd is the sentence, the waitlist's field and the note under it
-   at --measure, the paragraph's top to the note's last baseline (the note's box ends 6px below it, which the copy's
-   bottom offset takes). The headline's size is the least of: the headline and the frame
-   filling the width, the sentence and the frame filling it, and the words filling the first screen's height. */
+   the frame's box. In the box, Color's frame has its top edge .026 down it and its sides at its edges; B&W's has its
+   top edge .2235 down it, its foot .9614, its sides .1026 and .1036 in. So --fh, Color's top edge to B&W's foot, is
+   .9354 of the box's height, and the box's left edge .7511 of --fh in from the content's. --gnd is the sentence, the
+   waitlist's field and the note under it at --measure, the paragraph's top to the note's last baseline (the note's box
+   ends 6px below it, which the copy's bottom offset takes). The headline's size is the least of: the headline and the
+   frame filling the width, the sentence and the frame filling it, and the words filling the first screen's height. */
 @media (min-width: 701px) and (min-aspect-ratio: 1/1) {
   .cover {
     --W: calc(100vw - 2 * var(--edge));
     --V: calc(100svh - var(--nav));
     /* under 1000px the sentence is set at the body size, so the frame has room beside it */
     --gnd: 209px; --measure: 400px;
-    --F: clamp(72px, min((var(--W) - .9521 * var(--gnd)) / 6.7784, (var(--W) - var(--measure) - .9521 * var(--gnd)) / 2.0214,
+    --F: clamp(72px, min((var(--W) - .7511 * var(--gnd)) / 6.3939, (var(--W) - var(--measure) - .7511 * var(--gnd)) / 1.6369,
                          (var(--V) - 112px - var(--gnd)) / 2.773), 240px);
     --ht: calc(2.773 * var(--F) + var(--gnd));       /* the words: the headline's cap line to the note's last baseline */
-    --fh: calc(1.913 * var(--F) + var(--gnd));       /* the B&W frame: from the second line's cap line */
+    --fh: calc(1.913 * var(--F) + var(--gnd));       /* the frames' span: from the second line's cap line */
     --ch: clamp(calc(var(--ht) + 112px), var(--V), calc(var(--ht) + 360px));
     --y0: max(64px, (var(--ch) - var(--ht)) * .45);
-    --hb: calc(var(--fh) / .7379);
+    --hb: calc(var(--fh) / .9354);
     --wb: calc(var(--hb) * .78376);
-    --fy: calc(var(--y0) + var(--ht) - var(--fh) - .2235 * var(--hb));
+    --fy: calc(var(--y0) + var(--ht) - var(--fh) - .026 * var(--hb));
     height: var(--ch);
   }
   .cover h1 { position: absolute; left: 0; top: calc(var(--y0) - .1306 * var(--F)); font-size: var(--F); pointer-events: none; }
   .cover .copy { position: absolute; left: 0; bottom: calc(var(--ch) - var(--y0) - var(--ht) - 6px); width: var(--measure); }
   .cover .copy > p { font-size: var(--t-body); }
   .frame { top: var(--fy); right: calc(-.1036 * var(--wb)); width: var(--wb); height: var(--hb); }
-  /* Color's frame is the 13.3-inch, to scale: taller, from the same foot. Where that would reach the running head it
-     stands nearer, its top edge clear of the switch; and where its box would then pass the first screen's foot, it
-     stands as far back as keeps it 24px above it (the box's top edge is .026 down it), but never smaller than B&W's
-     (its top edge to its foot .9354 of its box, B&W's .7379 of the to-scale box: 1.0691 of --fh). */
-  [data-tone="13"] .cover {
-    --hb: clamp(calc(1.0691 * var(--fh)), (var(--V) - 64px - 24px) / .974, calc(var(--fh) / .7379));
-    --fy: max(calc(var(--y0) + var(--ht) - var(--fh) - .2235 * var(--fh) / .7379), 64px - .026 * var(--hb));
-  }
   .cover::before {
     --hz: calc(var(--fy) + .88 * var(--hb));
     -webkit-mask-image: linear-gradient(to right, transparent calc(var(--edge) + var(--W) - 1.3 * var(--wb)), #000 calc(var(--edge) + var(--W) - .8 * var(--wb)));
@@ -643,7 +635,7 @@ h2 { font-weight: 400; text-wrap: balance; }
 }
 @media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
   .cover {
-    --F: clamp(88px, min((var(--W) - .9521 * var(--gnd)) / 7.8572, (var(--V) - 112px - var(--gnd)) / 2.773), 240px);
+    --F: clamp(88px, min((var(--W) - .7511 * var(--gnd)) / 7.2998, (var(--V) - 112px - var(--gnd)) / 2.773), 240px);
     --fh: var(--ht);
   }
 }
@@ -654,8 +646,9 @@ h2 { font-weight: 400; text-wrap: balance; }
 /* A portrait window or a tablet: the phone's order, the headline
    across the page, the frame under it, the sentence and the waitlist under that. The frame's top edge is a little under
    the headline's last baseline, its right edge the content's; the headline is as large as the width allows while the
-   frame keeps at least a third of the first screen (.35), and the frame takes what is left of it. Color's taller
-   frame keeps its top edge on the same line and moves the words down. */
+   frame keeps at least a third of the first screen (.35), and the frame takes what is left of it. The frames stand at
+   their true sizes in one box, as in a landscape window: Color's top edge is that line, and B&W's stands to scale on
+   the same table, the words under its foot; its width is at most .72 of the content's (.665 of --fh). */
 @media (min-width: 701px) and (aspect-ratio < 1) {
   .cover {
     --W: calc(100vw - 2 * var(--edge));
@@ -666,17 +659,15 @@ h2 { font-weight: 400; text-wrap: balance; }
     /* (2.673: the headline's cap line to its last baseline, 2.373em, and --g1) */
     --F: min(var(--W) / 5.017, (.65 * var(--V) - 2 * var(--pad) - var(--g2) - var(--words)) / 2.673);
     --g1: calc(.3 * var(--F));   /* the headline's last baseline to the frame's top edge */
-    --fh: min(max(.35 * var(--V), var(--V) - 2 * var(--pad) - 2.373 * var(--F) - var(--g1) - var(--g2) - var(--words)), .72 * var(--W) / .843);
-    --hb: calc(var(--fh) / .7379);
+    --fh: min(max(.35 * var(--V), var(--V) - 2 * var(--pad) - 2.373 * var(--F) - var(--g1) - var(--g2) - var(--words)), .72 * var(--W) / .665);
+    --hb: calc(var(--fh) / .9354);
     --wb: calc(var(--hb) * .78376);
     display: flex; flex-direction: column; justify-content: center; min-height: var(--V); padding: var(--pad) 0;
   }
   .cover h1 { margin-top: calc(-.1306 * var(--F)); font-size: var(--F); }
   .frame { position: relative; z-index: auto; align-self: flex-end; width: var(--wb); height: var(--hb);
-           margin: calc(var(--g1) - .0764 * var(--F) - .2235 * var(--hb)) calc(-1 * min(.1036 * var(--wb), var(--m) - 8px)) 0 0; }
-  [data-tone="13"] .frame { margin-top: calc(var(--g1) - .0764 * var(--F) - .026 * var(--hb)); }
+           margin: calc(var(--g1) - .0764 * var(--F) - .026 * var(--hb)) calc(-1 * min(.1036 * var(--wb), var(--m) - 8px)) 0 0; }
   .cover .copy { width: min(100%, calc(22 * var(--t-lede))); margin-top: calc(var(--g2) - .0386 * var(--hb)); }
-  [data-tone="13"] .cover .copy { margin-top: calc(var(--g2) - .001 * var(--hb)); }
   /* the room is a band behind the frame, across the window, the words on the page above and below it (at -2, under
      the 3D frame's canvas) */
   .cover::before { display: none; }

@@ -101,6 +101,24 @@ low polls), and the page puts a red *Battery low* badge on that frame's
 own row at its `card.battery_critical` (≤ 10 % or ≤ the panel's hold,
 `Panel.low_battery_volts`, which a test keeps equal to `FF_LOW_BATT_V`); OTA is refused under 3.70 V and a bad image rolls back.
 
+## Kit labels
+
+`firmware/tools/bench/bench.py` prints the label on each sold kit and pairs it
+with its board (W-1259; its help lists the commands). A sheet of labels prints
+whole, each with its own serial and password. Then each board, over USB, gets
+the next label's pair burned into its chip's user block (EFUSE_BLK3), which
+survives a full erase and can't be undone: byte 0 is 1, bytes 1–16 the serial
+padded with zeros, 17–24 the password, the rest zeros.
+
+A serial is `2652FFC01-001`: ISO year and week of printing, FF, C (color, EE02)
+or G (gray, EE03), revision 01, and one running count across both kits.
+
+The firmware reads none of this yet: the Featherframe-Setup network is open.
+
+The artwork is the Figma frame's PDF export, taken in with `bench.py art`. The
+artwork, the label stock's layout and the book of serials and passwords live in
+`~/.config/featherframe/labels`, never in the repo.
+
 ## Porting a panel
 
 The firmware side of a port is `-DFF_GENERIC_PANEL` (the `generic_bench`

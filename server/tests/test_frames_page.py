@@ -310,7 +310,7 @@ def test_with_no_frames_at_all_the_card_is_an_invitation(client):
     # Two roads: a screen you already own, and the kit.
     assert 'id="fr-view-url"' in card and "/view" in card
     assert "Featherframe-Setup" in card
-    assert "label on the back" in card             # a sold kit's network is locked (W-1261)
+    assert "If it asks for a password" in card     # a sold kit's network is locked (W-1261)
     # Not an apology, and not the old note.
     assert "hasn't checked in yet" not in card
     assert "class=\"fr-list\"" not in card

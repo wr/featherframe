@@ -115,9 +115,10 @@ or G (gray, EE03), revision 01, and one running count across both kits.
 
 The firmware reads the block at `setupPassword()` (`ff_label.h`, W-1261): a
 board with a label's pair in it locks the Featherframe-Setup network with that
-password, and its setup screen (`FF_SCR_SETUP_LOCKED`,
-`FF_SCR_SETUP_CLOUD_LOCKED`) says the password is on the label on the back. A
-blank block, or one that isn't a Featherframe label, leaves the network open.
+password, and shows it wherever the glass names the network: the setup screen
+(`FF_SCR_SETUP_LOCKED`, `FF_SCR_SETUP_CLOUD_LOCKED`) and the pill over a
+picture (`FF_TOAST_PORTAL_LOCKED`). The bake leaves black room for it and
+`ff_stamp_password` (in the generated headers) sets the letters. A blank block, or one that isn't a Featherframe label, leaves the network open.
 Wi-Fi given over USB (Improv) asks for no password. To try the locked network
 without burning a board, build with
 `PLATFORMIO_BUILD_FLAGS='-DFF_TEST_PASSWORD=\"testpass\"'`.

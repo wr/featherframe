@@ -44,12 +44,14 @@ static_assert(FF_SCREENS_ROTATION == FF_BAKED_ROTATION,
 #endif
 // The first-run steps (W-894): a kit that starts on Featherframe Cloud asks
 // for no server, and says to scan the code the frame shows once it is online.
-// A kit with a password on its label says where to find it (W-1261).
+// A kit with a password on its label shows it too (W-1261).
 #ifdef FF_HOSTED_DEFAULT
 #define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_CLOUD_LOCKED : FF_SCR_SETUP_CLOUD)
 #else
 #define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_LOCKED : FF_SCR_SETUP)
 #endif
+#define FF_TOAST_PORTAL_SHOWN (setupPassword() ? FF_TOAST_PORTAL_LOCKED : FF_TOAST_PORTAL)
+const char* setupPassword();
 
 // ---- Featherframe Frame (FFF) wire format ----
 struct FFFHeader {
@@ -493,9 +495,11 @@ static uint8_t g_tileBuf[FF_MAX_TILE_BYTES];
 // A baked tile as the glass needs it: turned for a frame hung the other way
 // up. Only call while holding the panel mutex — g_tileBuf is shared.
 static const uint8_t* turnedTile(const uint8_t* t, size_t n) {
-  if (!g_flip) return t;
+  const char* pw = t == ff_toast_tiles[FF_TOAST_PORTAL_LOCKED] ? setupPassword() : nullptr;
+  if (!g_flip && !pw) return t;
   memcpy(g_tileBuf, t, n);
-  rotate180(g_tileBuf, n);
+  if (pw) ff_stamp_password(g_tileBuf, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, pw);
+  if (g_flip) rotate180(g_tileBuf, n);
   return g_tileBuf;
 }
 
@@ -740,9 +744,9 @@ static void startImprov() {
 // The Featherframe-Setup network's password: the one on the kit's printed
 // label, burned into the chip at the bench (W-1261). Null leaves the network
 // open, as on a kit with nothing burned (one a maker flashed). To try the
-// locked network on an unburned board, build with
+// locked network on an unburned board, build with eight of ff_pw_chars:
 //   PLATFORMIO_BUILD_FLAGS='-DFF_TEST_PASSWORD=\"testpass\"' pio run -e xiao_ee03
-static const char* setupPassword() {
+const char* setupPassword() {
   static FfLabel label;
   static const char* password = nullptr;
   static bool read = false;
@@ -758,7 +762,7 @@ static const char* setupPassword() {
     Serial.println("the chip's user block is not a Featherframe label: the setup network is open");
   }
 #ifdef FF_TEST_PASSWORD
-  static_assert(sizeof(FF_TEST_PASSWORD) - 1 >= 8, "WPA2 wants 8 characters or more");
+  static_assert(sizeof(FF_TEST_PASSWORD) - 1 == FF_PW_LEN, "a label's password has 8 characters");
   if (!password) {
     password = FF_TEST_PASSWORD;
     Serial.println("the setup network takes this build's test password");
@@ -925,10 +929,10 @@ bool ensureWifi(bool openPortal, bool showBoot) {
 #if FF_FULL_REFRESH
     // The pill is stamped on the retained plate; with none to stamp on (a
     // wake out of deep sleep) the steps take the glass.
-    if (g_glassScreen < 0 && g_lastFrame) showToast(FF_TOAST_PORTAL);
+    if (g_glassScreen < 0 && g_lastFrame) showToast(FF_TOAST_PORTAL_SHOWN);
     else showScreen(FF_SCR_SETUP_SHOWN);
 #else
-    if (g_glassScreen < 0) showToast(FF_TOAST_PORTAL);
+    if (g_glassScreen < 0) showToast(FF_TOAST_PORTAL_SHOWN);
     else showScreen(FF_SCR_SETUP_SHOWN);
 #endif
   });
@@ -1277,6 +1281,8 @@ static void stampTile(uint8_t* body, const FfScreenAsset& t, int x, int y, int w
     free(tile);
     return;
   }
+  if (t.data == ff_toast_tiles[FF_TOAST_PORTAL_LOCKED].data && setupPassword())
+    ff_stamp_password(tile, w / 2, h, FF_PW_TOAST_X, FF_PW_TOAST_Y, setupPassword());
   // A frame hung the other way up mirrors the window.
   if (g_flip) { rotate180(tile, n); x = flipX(x, w); y = flipY(y, h); }
   for (int r = 0; r < h; r++)
@@ -1501,6 +1507,8 @@ void showScreen(int idx) {
   memcpy(g_scrBuf, &h, FFF_HEADER_SIZE);
   uint8_t* body = g_scrBuf + FFF_HEADER_SIZE;
   ff_unpack(ff_screens[idx].data, ff_screens[idx].len, body);
+  if (ff_pw_at[idx][0] >= 0 && setupPassword())
+    ff_stamp_password(body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
   if (g_flip) rotate180(body, FF_SCREEN_BYTES);
   if (displayFrame(g_scrBuf, total)) {
     g_glassScreen = (int8_t)idx;
@@ -1607,6 +1615,8 @@ void showScreen(int idx) {
   uint8_t* body = buf + FFF_HEADER_SIZE;
   ff_unpack(ff_screens[idx].data, ff_screens[idx].len, body);
   if (idx == FF_SCR_SPLASH) stampVersion(body);
+  if (ff_pw_at[idx][0] >= 0 && setupPassword())
+    ff_stamp_password(body, FF_GRAY_STRIDE, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
   if (g_flip) rotate180(body, FF_SCREEN_BYTES);   // the partial windows below derive from this body
 
   g_loaderAnim.on = false;        // pause the sweep while the glass changes

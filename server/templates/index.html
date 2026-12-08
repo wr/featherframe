@@ -1338,7 +1338,7 @@
           <p>No frames yet. There are two ways to start.</p>
           <ol>
             <li><strong>A screen you already own.</strong> Open <span class="addr" id="fr-view-url">/view</span> in a browser on a tablet or an old phone.</li>
-            <li><strong>The kit.</strong> Plug it in and join the Wi-Fi network it opens, <strong>Featherframe-Setup</strong>. If it asks for a password, use the one on the label on the back. Choose your Wi-Fi and <strong>{{ 'Featherframe Cloud' if hosted else 'Self-hosted' }}</strong>.</li>
+            <li><strong>The kit.</strong> Plug it in and join the Wi-Fi network it opens, <strong>Featherframe-Setup</strong>. If it asks for a password, use the one on the frame’s screen. Choose your Wi-Fi and <strong>{{ 'Featherframe Cloud' if hosted else 'Self-hosted' }}</strong>.</li>
           </ol>
           {% if hosted %}
           <div class="fr-empty-act">
@@ -3342,7 +3342,7 @@
             say('Couldn’t find a frame showing that code.', [
               ['The code may be expired. Try restarting your frame, or plugging it in if it’s on battery power.'],
               ['If your frame isn’t showing a code, it might not be on Wi-Fi. If you see a ',
-               { b: 'Featherframe-Setup' }, ' Wi-Fi network from your mobile device, join it and follow the on-screen instructions. If it asks for a password, use the one on the label on the back of the frame.'],
+               { b: 'Featherframe-Setup' }, ' Wi-Fi network from your mobile device, join it and follow the on-screen instructions. If it asks for a password, use the one on the frame’s screen.'],
               ['You can also try connecting your frame to a computer via USB, and selecting ',
                { b: 'USB firmware update' }, ' from the ', { b: '⋯' }, ' menu.']]);
           } else if (!err || !err.status) {

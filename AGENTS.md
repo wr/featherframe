@@ -85,7 +85,7 @@ when you change what it describes.
   must both pass.
 - `firmware/src/`: `main.cpp`, Improv, the status LED, the setup portal, the
   baked screens. `firmware/tools/`: the screen bake, release assets, portal
-  font and preview, kit registration.
+  font and preview, kit registration, and `bench/` (kit labels).
 - `hosted/src/`: the Worker and the Durable Objects. `hosted/migrations/`: D1
   schema. `hosted/Dockerfile`: the Container image.
 - `.github/workflows/`: `ci.yml` (tests), `release.yml` (a `v*` tag).
@@ -135,6 +135,7 @@ cd firmware && pio run -e ee02_bench                    # Spectra 6 refresh-spee
 cd firmware && pio run -e release                       # the binary an EE03 kit ships with (release_ee02: the EE02)
 cd firmware && pio run -e generic_bench                 # a panel the server has never heard of; bakes its own screens
 python3 firmware/tools/portal_preview.py                 # the setup portal's pages (ff_portal.h) on :8199, no kit needed
+python3 firmware/tools/bench/bench.py proof --out proof.pdf  # a sheet of sample kit labels (needs Pillow, numpy and the private label folder)
 
 # Featherframe Cloud
 cd hosted && npm test                                   # vitest, Workers pool

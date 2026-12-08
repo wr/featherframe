@@ -149,8 +149,10 @@ def new_canvas():
 SETUP_STEP_SERVER = "Fill in the IP address of your Featherframe\nwebapp, if not auto-detected."
 SETUP_STEP_CLOUD = "When the frame shows a code, scan it\nwith your phone to finish setting up."
 SETUP_NO_PAGE = "If no page opens, go to 192.168.4.1."
+# A kit with a password burned into its chip locks the hotspot with it (W-1261).
+SETUP_PASSWORD = "The password is on the label on the back."
 
-def screen_setup(bare=None, cloud=False):
+def screen_setup(bare=None, cloud=False, locked=False):
     # First-run instructions. The splash's own setting, pixel for pixel —
     # the limb full-bleed off the right edge and the wordmark beneath it —
     # with the card laid over the lower half of the art (W-742), so the
@@ -178,7 +180,9 @@ def screen_setup(bare=None, cloud=False):
     cardw = int(140 + maxw + 64)
     x0 = (W - cardw) // 2
     # Centred on the panel, over the art, clear of the wordmark's capitals.
-    y0, y1 = SETUP_CARD_Y0, SETUP_CARD_Y0 + SETUP_CARD_H
+    cardh = SETUP_CARD_H + (SETUP_HINT_LEAD if locked else 0)
+    y0 = (H - cardh) // 2
+    y1 = y0 + cardh
     halo = SETUP_CARD_HALO
     d.rounded_rectangle([x0 - halo, y0 - halo, x0 + cardw + halo, y1 + halo],
                         radius=24 + halo, fill=255)
@@ -203,7 +207,10 @@ def screen_setup(bare=None, cloud=False):
                    font=chipf, fill=0, anchor="ls")
             # Android often doesn't open the page by itself (W-614).
             hint_y = chy + chh + 46
-            d.text((x0 + 140, hint_y), SETUP_NO_PAGE, font=font(36, weight=500), fill=255, anchor="ls")
+            for line in ([SETUP_PASSWORD] if locked else []) + [SETUP_NO_PAGE]:
+                d.text((x0 + 140, hint_y), line, font=font(36, weight=500), fill=255, anchor="ls")
+                hint_y += SETUP_HINT_LEAD
+            hint_y -= SETUP_HINT_LEAD
             y = hint_y + 64
         else:
             y += 154
@@ -246,6 +253,7 @@ WORDMARK_BASELINE = 1534
 SETUP_CARD_H = 770
 SETUP_CARD_Y0 = (H - SETUP_CARD_H) // 2
 SETUP_CARD_HALO = 10
+SETUP_HINT_LEAD = 50      # the locked card's extra line, and how much taller it is
 # Splash footer: a hedera between the wordmark and the version line (the same
 # ornament the plates' date line uses), then the version in the plates'
 # engraved capitals (IM Fell Double Pica SC, theme.SUBTITLE_SIZE).
@@ -440,6 +448,8 @@ SCREENS = [
     ("BOOT_DOWNLOAD", _compose("download")),    # the pair: second wren joins
     ("SETUP",         screen_setup()),
     ("SETUP_CLOUD",   screen_setup(cloud=True)),   # a release kit's (FF_HOSTED_DEFAULT)
+    ("SETUP_LOCKED",       screen_setup(locked=True)),   # a kit with a password on its label
+    ("SETUP_CLOUD_LOCKED", screen_setup(cloud=True, locked=True)),
 ]
 
 def packbits(data: bytes) -> bytes:
@@ -997,6 +1007,8 @@ FULL_SCREENS = [
     ("LOW_BATT", _error_screen(lambda d: _draw_toast(d, LOW_BATTERY_TEXT, "battery")), ("perch",)),
     # Last, so every index above stays put: a release kit's setup card (W-894).
     ("SETUP_CLOUD", lambda bare=None: screen_setup(bare, cloud=True), ()),
+    ("SETUP_LOCKED", lambda bare=None: screen_setup(bare, locked=True), ()),
+    ("SETUP_CLOUD_LOCKED", lambda bare=None: screen_setup(bare, cloud=True, locked=True), ()),
 ]
 
 

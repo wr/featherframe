@@ -27,9 +27,11 @@ using namespace fs;        // arduino-esp32 v3, so pull fs:: into scope before i
 #include <esp_sleep.h>
 #include <esp_task_wdt.h>
 #include <esp_ota_ops.h>
+#include <esp_efuse.h>
 #include <driver/rtc_io.h>
 
 #include "ff_config.h"
+#include "ff_label.h"
 #include <esp_mac.h>
 #if FF_PANEL_GENERIC
 #include FF_SCREENS_HEADER     // bake_screens.py --size: this panel's own full-refresh set
@@ -42,10 +44,11 @@ static_assert(FF_SCREENS_ROTATION == FF_BAKED_ROTATION,
 #endif
 // The first-run steps (W-894): a kit that starts on Featherframe Cloud asks
 // for no server, and says to scan the code the frame shows once it is online.
+// A kit with a password on its label says where to find it (W-1261).
 #ifdef FF_HOSTED_DEFAULT
-#define FF_SCR_SETUP_SHOWN FF_SCR_SETUP_CLOUD
+#define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_CLOUD_LOCKED : FF_SCR_SETUP_CLOUD)
 #else
-#define FF_SCR_SETUP_SHOWN FF_SCR_SETUP
+#define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_LOCKED : FF_SCR_SETUP)
 #endif
 
 // ---- Featherframe Frame (FFF) wire format ----
@@ -734,6 +737,36 @@ static void startImprov() {
   improvBegin("Featherframe", FF_FW_VERSION, FF_BOARD_ID, hooks);
 }
 
+// The Featherframe-Setup network's password: the one on the kit's printed
+// label, burned into the chip at the bench (W-1261). Null leaves the network
+// open, as on a kit with nothing burned (one a maker flashed). To try the
+// locked network on an unburned board, build with
+//   PLATFORMIO_BUILD_FLAGS='-DFF_TEST_PASSWORD=\"testpass\"' pio run -e xiao_ee03
+static const char* setupPassword() {
+  static FfLabel label;
+  static const char* password = nullptr;
+  static bool read = false;
+  if (read) return password;
+  read = true;
+  uint8_t block[FF_LABEL_BLOCK] = {0};
+  const esp_err_t err = esp_efuse_read_block(EFUSE_BLK_USER_DATA, block, 0, sizeof(block) * 8);
+  const int found = err == ESP_OK ? ffLabelParse(block, &label) : -1;
+  if (found == 1) {
+    password = label.password;
+    Serial.printf("label %s: the setup network takes its password\n", label.serial);
+  } else if (found < 0) {
+    Serial.println("the chip's user block is not a Featherframe label: the setup network is open");
+  }
+#ifdef FF_TEST_PASSWORD
+  static_assert(sizeof(FF_TEST_PASSWORD) - 1 >= 8, "WPA2 wants 8 characters or more");
+  if (!password) {
+    password = FF_TEST_PASSWORD;
+    Serial.println("the setup network takes this build's test password");
+  }
+#endif
+  return password;
+}
+
 // The setup steps the glass does not show, on the LED: a phone joining the
 // hotspot, and a join that failed (WiFiManager turns the station off and
 // keeps the portal open, with no callback of its own).
@@ -935,7 +968,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   bool ok;
   bool quick = false;
   if (openPortal) {
-    ok = wm.startConfigPortal("Featherframe-Setup");
+    ok = wm.startConfigPortal("Featherframe-Setup", setupPassword());
   } else {
     // A wake out of deep sleep tries the last access point first; joined,
     // autoConnect finds the frame already on the network and returns.
@@ -956,7 +989,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
 #else
     if (showBoot) showScreen(FF_SCR_BOOT_WIFI);   // "Connecting to Wi-Fi"
 #endif
-    ok = wm.autoConnect("Featherframe-Setup");
+    ok = wm.autoConnect("Featherframe-Setup", setupPassword());
     g_joinMs = millis() - joinAt;
     g_joinQuick = quick;
   }
@@ -967,7 +1000,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   while (!ok && !wm.getWiFiIsSaved()) {
     esp_task_wdt_reset();
     g_viaPortal = true;
-    ok = wm.startConfigPortal("Featherframe-Setup");
+    ok = wm.startConfigPortal("Featherframe-Setup", setupPassword());
   }
   g_portalOpen = false;
   // Wi-Fi given over USB (Improv) closes the portal as an abort; the frame
@@ -1578,7 +1611,8 @@ void showScreen(int idx) {
 
   g_loaderAnim.on = false;        // pause the sweep while the glass changes
   panelLock();
-  const bool entry = (idx == FF_SCR_SPLASH || idx == FF_SCR_SETUP || idx == FF_SCR_SETUP_CLOUD);
+  const bool entry = (idx == FF_SCR_SPLASH || idx == FF_SCR_SETUP || idx == FF_SCR_SETUP_CLOUD
+                      || idx == FF_SCR_SETUP_LOCKED || idx == FF_SCR_SETUP_CLOUD_LOCKED);
   if (entry || !havePrev) {
     displayFrame(buf, total);                      // full gray refresh (== bird plates)
     Serial.printf("screen %d full\n", idx);

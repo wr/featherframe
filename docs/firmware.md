@@ -113,7 +113,14 @@ padded with zeros, 17–24 the password, the rest zeros.
 A serial is `2652FFC01-001`: ISO year and week of printing, FF, C (color, EE02)
 or G (gray, EE03), revision 01, and one running count across both kits.
 
-The firmware reads none of this yet: the Featherframe-Setup network is open.
+The firmware reads the block at `setupPassword()` (`ff_label.h`, W-1261): a
+board with a label's pair in it locks the Featherframe-Setup network with that
+password, and its setup screen (`FF_SCR_SETUP_LOCKED`,
+`FF_SCR_SETUP_CLOUD_LOCKED`) says the password is on the label on the back. A
+blank block, or one that isn't a Featherframe label, leaves the network open.
+Wi-Fi given over USB (Improv) asks for no password. To try the locked network
+without burning a board, build with
+`PLATFORMIO_BUILD_FLAGS='-DFF_TEST_PASSWORD=\"testpass\"'`.
 
 The artwork is the Figma frame's PDF export, taken in with `bench.py art`. The
 artwork, the label stock's layout and the book of serials and passwords live in

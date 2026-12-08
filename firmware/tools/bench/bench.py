@@ -10,7 +10,7 @@
 
 A sheet prints whole, then each board, plugged in over USB, gets the next
 label's serial and password burned into its chip, which can't be undone, and
-the tool names the label to stick on. The firmware doesn't read them yet.
+the tool names the label to stick on. The password locks its setup Wi-Fi.
 
 align, proof and sheet print straight to the AirPrint printer in sheet.json;
 --out FILE.pdf writes the page instead, to print at 100 percent.

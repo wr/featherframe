@@ -250,7 +250,7 @@ def card_inside(screen_uri: str) -> str:
   <h1 style="margin:0;font-weight:500;font-size:30px;line-height:1.1;letter-spacing:-.005em">Set up your frame</h1>
   <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:22px;font-size:17px;line-height:1.42">
     {step(1, "Plug the frame in with the USB-C cable.")}
-    {step(2, "On your phone, join the Wi-Fi network <b>Featherframe-Setup</b> and follow the on-screen instructions to add your new frame to your home Wi-Fi network.")}
+    {step(2, "On your phone, join the Wi-Fi network <b>Featherframe-Setup</b>. The password is on the label on the back of the frame. Follow the on-screen instructions to add your new frame to your home Wi-Fi network.")}
     {step(3, "When the frame shows a code, scan it with your phone, or enter the code at <b>cloud.featherframe.app</b>.")}
   </ol>
   <div style="flex-grow:1"></div>

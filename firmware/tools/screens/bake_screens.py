@@ -149,8 +149,40 @@ def new_canvas():
 SETUP_STEP_SERVER = "Fill in the IP address of your Featherframe\nwebapp, if not auto-detected."
 SETUP_STEP_CLOUD = "When the frame shows a code, scan it\nwith your phone to finish setting up."
 SETUP_NO_PAGE = "If no page opens, go to 192.168.4.1."
+# A kit with a password burned into its chip locks the hotspot with it, and
+# shows it (W-1261). Every kit's is its own, so the bake leaves black room for
+# eight letters and the firmware sets them there (ff_stamp_password), white on
+# black, the same letters on the setup card and the pill. Each letter is a cell
+# of one size, laid over the empty end of the one before it, so the spacing is
+# the typeface's own: even cells read as if the password had spaces in it.
+SETUP_PASSWORD = "Password:"
+PW_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"   # firmware/tools/bench/labels.py's ALPHABET
+PW_LEN = 8
+PW_SIZE = 34                         # the pills' own type (PILL_TEXT_SIZE)
+PW_CELL_W, PW_CELL_H = 32, 40        # sheet px: holds an m
+PW_BASE = 30                         # the baseline, down from the cell's top
+PW_TRACK = 2                         # space ahead of each letter, inside its cell
+# The pill's room: 8 letters come to 171 px or so, and the pill's end takes
+# what a password full of m's runs over.
+PW_ROOM = 192
+PW_AT = {}                           # screen name, or "toast": the first cell's left and top
 
-def screen_setup(bare=None, cloud=False):
+def _pw_place(name, x, baseline):
+    PW_AT[name] = (2 * round(x / 2), 2 * round((baseline - PW_BASE) / 2))
+
+def _pw_cells(scale=1.0):
+    """Every letter's cell, upright, at a panel's scale, and the step to the
+    next letter. All of it even px: a native row is whole bytes."""
+    even = lambda v: 2 * round(v / 2)
+    size, fnt = (even(PW_CELL_W * scale), even(PW_CELL_H * scale)), sans(PW_SIZE * scale)
+    cells = []
+    for ch in PW_CHARS:
+        im = Image.new("L", size, 0)
+        ImageDraw.Draw(im).text((PW_TRACK * scale, PW_BASE * scale), ch, font=fnt, fill=255, anchor="ls")
+        cells.append((im, even(fnt.getlength(ch) + PW_TRACK * scale)))
+    return cells
+
+def screen_setup(bare=None, cloud=False, locked=False):
     # First-run instructions. The splash's own setting, pixel for pixel —
     # the limb full-bleed off the right edge and the wordmark beneath it —
     # with the card laid over the lower half of the art (W-742), so the
@@ -178,7 +210,9 @@ def screen_setup(bare=None, cloud=False):
     cardw = int(140 + maxw + 64)
     x0 = (W - cardw) // 2
     # Centred on the panel, over the art, clear of the wordmark's capitals.
-    y0, y1 = SETUP_CARD_Y0, SETUP_CARD_Y0 + SETUP_CARD_H
+    cardh = SETUP_CARD_H + (SETUP_HINT_LEAD if locked else 0)
+    y0 = (H - cardh) // 2
+    y1 = y0 + cardh
     halo = SETUP_CARD_HALO
     d.rounded_rectangle([x0 - halo, y0 - halo, x0 + cardw + halo, y1 + halo],
                         radius=24 + halo, fill=255)
@@ -203,7 +237,13 @@ def screen_setup(bare=None, cloud=False):
                    font=chipf, fill=0, anchor="ls")
             # Android often doesn't open the page by itself (W-614).
             hint_y = chy + chh + 46
-            d.text((x0 + 140, hint_y), SETUP_NO_PAGE, font=font(36, weight=500), fill=255, anchor="ls")
+            hintf = font(36, weight=500)
+            if locked:
+                d.text((x0 + 140, hint_y), SETUP_PASSWORD, font=hintf, fill=255, anchor="ls")
+                _pw_place("SETUP_CLOUD_LOCKED" if cloud else "SETUP_LOCKED",
+                          x0 + 140 + d.textlength(SETUP_PASSWORD, font=hintf) + 12, hint_y)
+                hint_y += SETUP_HINT_LEAD
+            d.text((x0 + 140, hint_y), SETUP_NO_PAGE, font=hintf, fill=255, anchor="ls")
             y = hint_y + 64
         else:
             y += 154
@@ -246,6 +286,7 @@ WORDMARK_BASELINE = 1534
 SETUP_CARD_H = 770
 SETUP_CARD_Y0 = (H - SETUP_CARD_H) // 2
 SETUP_CARD_HALO = 10
+SETUP_HINT_LEAD = 50      # the locked card's extra line, and how much taller it is
 # Splash footer: a hedera between the wordmark and the version line (the same
 # ornament the plates' date line uses), then the version in the plates'
 # engraved capitals (IM Fell Double Pica SC, theme.SUBTITLE_SIZE).
@@ -440,6 +481,8 @@ SCREENS = [
     ("BOOT_DOWNLOAD", _compose("download")),    # the pair: second wren joins
     ("SETUP",         screen_setup()),
     ("SETUP_CLOUD",   screen_setup(cloud=True)),   # a release kit's (FF_HOSTED_DEFAULT)
+    ("SETUP_LOCKED",       screen_setup(locked=True)),   # a kit with a password on its label
+    ("SETUP_CLOUD_LOCKED", screen_setup(cloud=True, locked=True)),
 ]
 
 def packbits(data: bytes) -> bytes:
@@ -664,6 +707,8 @@ TOASTS = [
     # Not a button toast: painted once when the cell crosses the low-battery
     # threshold, and left on the glass through the hold (W-736).
     ("LOW_BATTERY",    LOW_BATTERY_TEXT, "battery"),
+    # PORTAL on a kit with a password, which the firmware sets after the name.
+    ("PORTAL_LOCKED",  "Join Featherframe-Setup", "wifi-password"),
 ]
 
 def _draw_toast(d, text, style):
@@ -690,17 +735,20 @@ def _draw_toast(d, text, style):
         icon(d._image, "battery", px + PILL_PAD + ERR_ICON_SLOT / 2, cy, ICON_S, 255)
         d.text((px + PILL_PAD + ERR_ICON_SLOT + PILL_GAP, baseline), text, font=fnt, fill=255, anchor="ls")
         return None
-    if style == "wifi":
+    if style in ("wifi", "wifi-password"):
         # The setup-portal announcement over a plate: the setup card's hotspot
         # chip, inverted.
         slot = round(PILL_H * 0.58)
-        pillw = int(PILL_PAD + slot + PILL_GAP + tw + PILL_PAD + 4)
+        room = PILL_GAP + PW_ROOM if style == "wifi-password" else 0
+        pillw = int(PILL_PAD + slot + PILL_GAP + tw + room + PILL_PAD + 4)
         px = int(W / 2 - pillw / 2)
         d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
                             radius=PILL_H / 2, fill=0)
         wifi_glyph(d, px + PILL_PAD + slot / 2, cy + PILL_H * 0.1, PILL_H * 0.23, fill=255)
         d.text((px + PILL_PAD + slot + PILL_GAP, baseline), text, font=fnt,
                fill=255, anchor="ls")
+        if room:
+            _pw_place("toast", px + PILL_PAD + slot + PILL_GAP + tw + PILL_GAP, baseline)
         return None
     if style == "plain":
         pillw = int(PILL_PAD + tw + PILL_PAD + 8)
@@ -753,6 +801,59 @@ def _mat_macros(up_w, up_h, foot_cy, foot_rx, native):
             f"#define FF_UPX_NY         {unit(base[1], sx[1])}",
             f"#define FF_UPY_NX         {unit(base[0], sy[0])}",
             f"#define FF_UPY_NY         {unit(base[1], sy[1])}", ""]
+
+def _password_lines(names, native, toast, cells):
+    """The setup password's letters and where they go. `native` gives a
+    place's first cell in the body's own coords (no mirror); `toast` is the
+    same inside the pill's tile. `cells`: (packed, step) per letter."""
+    nw, nh = native("toast")[2:]
+    L = ["// The setup password (W-1261), set by the firmware into the room the bake",
+         "// leaves: a cell a letter, in ff_pw_chars' order, native 4bpp, each laid",
+         "// over the empty end of the one before. ff_pw_step: upright px to the next.",
+         f"#define FF_PW_LEN         {PW_LEN}",
+         f"#define FF_PW_W           {nw}   // a cell, native",
+         f"#define FF_PW_H           {nh}",
+         "// The first letter's cell inside FF_TOAST_PORTAL_LOCKED's tile.",
+         f"#define FF_PW_TOAST_X     {toast[0]}",
+         f"#define FF_PW_TOAST_Y     {toast[1]}",
+         f'static const char ff_pw_chars[] = "{PW_CHARS}";',
+         f"static const uint8_t ff_pw_step[] = {{ {', '.join(str(step) for _, step in cells)} }};",
+         f"static const uint8_t ff_pw_cells[{len(PW_CHARS)}][FF_PW_W / 2 * FF_PW_H] = {{"]
+    for g, _ in cells:
+        assert len(g) == nw // 2 * nh
+        L.append("  { " + ",".join(map(str, g)) + " },")
+    L += ["};", "// The first letter's cell on each screen; x < 0: no password on it.",
+          "static const int16_t ff_pw_at[FF_SCR_COUNT][2] = {"]
+    for name in names:
+        x, y = native(name)[:2] if name in PW_AT else (-1, -1)
+        assert x < 0 or x % 2 == 0
+        L.append(f"  {{ {x}, {y} }},")
+    return L + ["};",
+         "// Into a buffer of `rows` rows; stops short of writing outside it.",
+         "static inline void ff_stamp_password(uint8_t* buf, int stride, int rows, int x, int y, const char* pw) {",
+         "  for (int i = 0; i < FF_PW_LEN && pw[i]; i++) {",
+         "    int c = 0;",
+         "    while (ff_pw_chars[c] && ff_pw_chars[c] != pw[i]) c++;",
+         "    if (!ff_pw_chars[c]) continue;",
+         "    if (x < 0 || y < 0 || x + FF_PW_W > stride * 2 || y + FF_PW_H > rows) return;",
+         "    for (int r = 0; r < FF_PW_H; r++)",
+         "      for (int b = 0; b < FF_PW_W / 2; b++)",
+         "        buf[(y + r) * stride + x / 2 + b] = ff_pw_cells[c][r * (FF_PW_W / 2) + b];",
+         "    x += ff_pw_step[c] * FF_UPX_NX;",
+         "    y += ff_pw_step[c] * FF_UPX_NY;",
+         "  }",
+         "}", ""]
+
+def _gray_password_lines():
+    # Upright (x, y) is native (y, W - x - w): stampVersion's turn.
+    def native(name):
+        x, y = PW_AT[name]
+        return y, W - x - PW_CELL_W, PW_CELL_H, PW_CELL_W
+    canvases = [_canvas(lambda d, t=t, s=s: _draw_toast(d, t, s)) for _, t, s in TOASTS]
+    x0, y0, rw, _rh = _aligned_region(canvases, *band(PILL_Y - 4, PILL_Y + PILL_H + 4))
+    x, y = PW_AT["toast"]
+    return _password_lines([n for n, _ in SCREENS], native, (y - y0, rw - (x - x0) - PW_CELL_W),
+                           [(_pack_nibbles(_to_native_nibbles(im)), step) for im, step in _pw_cells()])
 
 def write_header():
     screens = {name: im for name, im in SCREENS}
@@ -911,6 +1012,7 @@ def write_header():
            ", ".join(f"ff_tldr_{i}_{k}" for k in range(LOADER_FRAMES)) + " } },")
           if ld else "  { -1, -1, { 0 } },"
           for i, ld in enumerate(toast_loaders)] + ["};", "",
+          *_gray_password_lines(),
           "// PackBits decode into a caller buffer of FF_SCREEN_BYTES. Returns bytes written.",
           "static inline uint32_t ff_unpack(const uint8_t* src, uint32_t len, uint8_t* dst) {",
           "  uint32_t si = 0, di = 0;",
@@ -997,6 +1099,8 @@ FULL_SCREENS = [
     ("LOW_BATT", _error_screen(lambda d: _draw_toast(d, LOW_BATTERY_TEXT, "battery")), ("perch",)),
     # Last, so every index above stays put: a release kit's setup card (W-894).
     ("SETUP_CLOUD", lambda bare=None: screen_setup(bare, cloud=True), ()),
+    ("SETUP_LOCKED", lambda bare=None: screen_setup(bare, locked=True), ()),
+    ("SETUP_CLOUD_LOCKED", lambda bare=None: screen_setup(bare, cloud=True, locked=True), ()),
 ]
 
 
@@ -1077,11 +1181,18 @@ class Target:
             if im.mode == "RGB":                         # a whole screen, as the server draws a plate
                 return spectra.to_wire(spectra.to_inks(self._fit(im), panels.EE02.dither,
                                                        spectra.SATURATION))
-            inks = spectra.to_inks(self._fit(im.convert("L").point(_WHITE_LUT)).convert("RGB"))   # a stamp tile
-            assert set(np.unique(inks)) <= {spectra.BLACK, spectra.WHITE}
-            return spectra.to_wire(inks)
+            return self._codes(self._fit(im.convert("L").point(_WHITE_LUT)))   # a stamp tile
         a = np.asarray(self._fit(apply_curve(im)), dtype=np.uint16)
         return (a * 15 // 255).astype(np.uint8)
+
+    def _codes(self, im):
+        """Black and white type, already at the panel's size, as its pixel codes."""
+        if self.fmt == "spectra6":
+            from featherframe.render import spectra
+            inks = spectra.to_inks(im.convert("RGB"))
+            assert set(np.unique(inks)) <= {spectra.BLACK, spectra.WHITE}
+            return spectra.to_wire(inks)
+        return (np.asarray(apply_curve(im), dtype=np.uint16) * 15 // 255).astype(np.uint8)
 
     def look(self, im):
         """What the glass shows, upright, for the contact sheet."""
@@ -1125,6 +1236,19 @@ class Target:
     def tile(self, canvas, win):
         nx, ny, nw, nh = self.native_window(win)
         return packbits(_pack_nibbles(self._turn(self.levels(canvas))[ny:ny + nh, nx:nx + nw]))
+
+    def password_lines(self, twin):
+        s, (ox, oy) = self.scale, self.at
+        cells = _pw_cells(s)
+        w, h = cells[0][0].size
+
+        def native(name):
+            x, y = PW_AT[name]
+            return self.native_window((2 * round((ox + x * s) / 2), 2 * round((oy + y * s) / 2), w, h))
+
+        tx, ty = native("toast")[:2]
+        return _password_lines([n for n, *_ in FULL_SCREENS], native, (tx - twin[0], ty - twin[1]),
+                               [(_pack_nibbles(self._turn(self._codes(im))), step) for im, step in cells])
 
     def tile_assets(self):
         toasts = []
@@ -1212,7 +1336,7 @@ def write_header_full(t):
     L += [f"  {{ {arr}, {ln} }}," for arr, ln in trefs]
     L += ["};", "static const FfScreenAsset ff_corner_tiles[2] = {"]
     L += [f"  {{ {arr}, {ln} }}," for arr, ln in crefs]
-    L += ["};", "",
+    L += ["};", "", *t.password_lines(twin),
           "// PackBits decode into a caller buffer of `cap` bytes. Returns bytes written.",
           "static inline uint32_t ff_unpack_n(const uint8_t* src, uint32_t len, uint8_t* dst, uint32_t cap) {",
           "  uint32_t si = 0, di = 0;",

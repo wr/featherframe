@@ -3,6 +3,8 @@ firmware (firmware/tools/screens/bake_screens.py) but draws with the server's
 own typography, so it is tested here."""
 import importlib.util
 import os
+import shutil
+import subprocess
 
 import numpy as np
 import pytest
@@ -144,3 +146,64 @@ def test_a_build_names_itself_on_the_splash(bake):
     assert bake.version_line("0.2.5") == "v 0.2.5"
     assert bake.version_line("2026.09.24+abc1234+dirty") == "dev 2026.09.24"
     assert bake.version_line("dev") == "dev"
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_the_firmware_sets_the_setup_password_in_the_room_left_for_it(bake, rotation, tmp_path):
+    """W-1261: ff_stamp_password, compiled from the header it ships in."""
+    cxx = shutil.which("c++") or shutil.which("g++")
+    if not cxx:
+        pytest.skip("no C++ compiler")
+    t = bake.Target(480, 640, "gray16", rotation, str(tmp_path / "s.h"), "t", ["// t"])
+    bake.write_header_full(t)
+    (tmp_path / "t.cpp").write_text("""
+        #include <stdio.h>
+        #include "s.h"
+        static uint8_t body[FF_SCREEN_BYTES], tile[FF_TOAST_W / 2 * FF_TOAST_H];
+        int main(int, char** v) {
+          const int i = FF_SCR_SETUP_CLOUD_LOCKED;
+          ff_unpack(ff_screens[i].data, ff_screens[i].len, body);
+          ff_stamp_password(body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[i][0], ff_pw_at[i][1], v[1]);
+          fwrite(body, 1, sizeof body, stdout);
+          const FfScreenAsset& p = ff_toast_tiles[FF_TOAST_PORTAL_LOCKED];
+          ff_unpack_n(p.data, p.len, tile, sizeof tile);
+          ff_stamp_password(tile, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, v[1]);
+          fwrite(tile, 1, sizeof tile, stdout);
+          return ff_pw_at[FF_SCR_SETUP][0] >= 0;      // an open kit's card has no room for one
+        }""")
+    subprocess.run([cxx, "-std=c++11", "-w", "-I", str(tmp_path), str(tmp_path / "t.cpp"),
+                    "-o", str(tmp_path / "t")], check=True)
+    run = lambda pw: subprocess.run([str(tmp_path / "t"), pw], capture_output=True, check=True).stdout  # noqa: E731
+    out, blank = run("k7mw2j9t"), run("")
+    turn = lambda b, w, h: np.rot90(_nibbles(b, w, h), k=-(rotation // 90))  # noqa: E731
+    screen, bare = (turn(b[:t.bytes], t.native_w, t.native_h) for b in (out, blank))
+
+    def typed(at):
+        """The password as the cells have it, on the panel as it hangs."""
+        want, x = np.zeros((t.h, t.w), np.uint8), 2 * round((t.at[0] + at[0] * t.scale) / 2)
+        y = 2 * round((t.at[1] + at[1] * t.scale) / 2)
+        cells = dict(zip(bake.PW_CHARS, bake._pw_cells(t.scale)))
+        for ch in "k7mw2j9t":
+            im, step = cells[ch]
+            want[y:y + im.height, x:x + im.width] = t._codes(im)
+            x += step
+        return want
+
+    want = typed(bake.PW_AT["SETUP_CLOUD_LOCKED"])
+    assert np.array_equal(screen, np.maximum(bare, want)) and (want > 8).sum() > 100
+    # The pill: the same letters, and the rest of the tile as it was baked.
+    nx, ny, nw, nh = t.tile_assets()[0]
+    pill, plain = (_nibbles(b[t.bytes:], nw, nh) for b in (out, blank))
+    want = np.rot90(typed(bake.PW_AT["toast"]), k=rotation // 90)[ny:ny + nh, nx:nx + nw]
+    assert np.array_equal(pill, np.maximum(plain, want)) and (want > 8).sum() > 100
+    run("m" * 8)                                       # too wide for the pill: cut short, never past it
+
+
+def test_every_label_password_can_be_drawn(bake):
+    spec = importlib.util.spec_from_file_location(
+        "kit_labels", os.path.join(os.path.dirname(BAKE), "..", "bench", "labels.py"))
+    import sys
+    labels = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = labels                    # its dataclass looks itself up
+    spec.loader.exec_module(labels)
+    assert bake.PW_CHARS == labels.ALPHABET and bake.PW_LEN == len(labels.new_password())

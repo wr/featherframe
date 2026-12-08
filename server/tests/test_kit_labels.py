@@ -7,7 +7,9 @@ import http.server
 import importlib
 import json
 import pathlib
+import shutil
 import struct
+import subprocess
 import sys
 import threading
 
@@ -234,3 +236,40 @@ def test_a_burn_cut_short_never_hands_its_label_to_the_next_board(book, monkeypa
     first.dies = False
     assert "label 1: 2652FFC01-001 (already burned)" in _burn(book, first, monkeypatch)
     assert labels.Book(book / "labels.csv").rows[0].mac == MAC
+
+
+# ---------------------------------------------------------------- the firmware
+
+def test_the_firmware_reads_what_the_bench_burns(tmp_path):
+    """ff_label.h (W-1261), compiled here and held to pack_block/unpack_block."""
+    cxx = shutil.which("c++") or shutil.which("g++")
+    if not cxx:
+        pytest.skip("no C++ compiler")
+    (tmp_path / "t.cpp").write_text("""
+        #include <stdio.h>
+        #include "ff_label.h"
+        int main() {
+          uint8_t b[FF_LABEL_BLOCK]; FfLabel l;
+          while (fread(b, 1, sizeof b, stdin) == sizeof b) {
+            int r = ffLabelParse(b, &l);
+            printf("%d|%s|%s\\n", r, l.serial, l.password);
+          }
+        }""")
+    subprocess.run([cxx, "-std=c++11", "-Wall", "-Werror", "-I", str(ROOT / "firmware/src"),
+                    str(tmp_path / "t.cpp"), "-o", str(tmp_path / "t")], check=True)
+    good = labels.pack_block("2652FFC01-001", "abcd2345")
+    blocks = [bytes(32), good, labels.pack_block("S" * 16, "zzzz9999"), labels.pack_block("G", labels.ALPHABET[-8:])]
+    for i, c in ((0, 2), (0, 0), (1, 0), (1, 0x20), (5, 0), (16, 0x41), (17, 0), (20, ord("0")),
+                 (24, ord("A")), (24, 0x80), (25, 1), (31, 0xFF)):
+        blocks.append(good[:i] + bytes([c]) + good[i + 1:])
+    blocks.append(b"\xff" * 32)
+    want = []
+    for b in blocks:
+        try:
+            pair = labels.unpack_block(b)
+            want.append("0||" if pair is None else f"1|{pair[0]}|{pair[1]}")
+        except ValueError:
+            want.append("-1||")
+    got = subprocess.run([str(tmp_path / "t")], input=b"".join(blocks), capture_output=True, check=True)
+    assert got.stdout.decode().splitlines() == want
+    assert want[:2] == ["0||", "1|2652FFC01-001|abcd2345"] and set(want[4:]) == {"-1||"}

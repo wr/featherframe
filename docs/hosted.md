@@ -15,6 +15,12 @@ one that starts the server less often, keeps it up for less time and makes
 fewer requests. Measure a change with the account's GraphQL Analytics, as
 `usage.ts` reads it, before calling it cheap.
 
+Measured in December 2026 on one household with one frame: its server is up
+about 13 minutes a day, all in daylight, and a household costs about $0.35 a
+month past the allowances ($170 a month at 500). The busiest hour holds a
+seventh of a day's server time, so the 100 servers `max_instances` allows at
+once carry about 2,500 households before a start waits (W-1268).
+
 ## Architecture
 
 One host, `cloud.featherframe.app` (the

@@ -40,7 +40,11 @@
       "image": "./Dockerfile",
       "image_build_context": "..",
       "instance_type": "basic",
-      "max_instances": 20
+      // Servers running at once, across every household (W-1268). A server is
+      // up about 13 min a day, in daylight: 100 carries about 2,500
+      // households before one waits to start in the busiest hour. It costs
+      // nothing until servers run; the account's own limit is ~6,000.
+      "max_instances": 100
     },
     {
       "class_name": "Lobby",

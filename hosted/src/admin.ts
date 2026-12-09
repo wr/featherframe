@@ -125,7 +125,8 @@ const ACTIONS: Record<string, Action> = {
   "kit": { api: true, run: async (env, f) => {
     const kit = await registerKit(env, f);
     return kit ? { ...ok(`Registered ${kit.kit} ${kit.id.slice(-6)}.`), target: kit.id }
-      : { ...bad("Give device_id and key_hash (64 hex)."), target: f.device_id || null };
+      : { ...bad("Give device_id, key_hash (64 hex) and, if it has one, a serial like 2650FFC01-001."),
+          target: f.device_id || null };
   } },
 };
 
@@ -225,8 +226,14 @@ async function gather(env: Env): Promise<AdminData> {
       .all<{ id: string; created_at: number; suspended_at: number | null; email: string | null; paired: number }>(),
     env.DB.prepare("SELECT at, admin, action, target, ok, result FROM admin_log ORDER BY id DESC LIMIT 100")
       .all<AdminData["log"][number]>(),
-    env.DB.prepare(`SELECT k.device_id, k.kit, k.note, k.registered_at, k.used_at, u.email FROM kits k
-      LEFT JOIN users u ON u.household_id = k.household_id ORDER BY k.registered_at DESC`).all<AdminData["kits"][number]>(),
+    // A kit's household is the one its frame is paired to now, else the one
+    // that set it up (W-1267): a kit paired before kits were registered was
+    // never marked used.
+    env.DB.prepare(`SELECT k.device_id, k.kit, k.serial, k.note, k.registered_at, k.used_at,
+        coalesce(f.household_id, k.household_id) AS household_id, u.email
+      FROM kits k LEFT JOIN frames f ON f.device_id = k.device_id
+      LEFT JOIN users u ON u.household_id = coalesce(f.household_id, k.household_id)
+      ORDER BY k.registered_at DESC`).all<AdminData["kits"][number]>(),
     env.DB.prepare("SELECT confirmed_at AS t FROM waitlist WHERE confirmed_at IS NOT NULL").all<{ t: number }>(),
     env.DB.prepare("SELECT created_at AS t FROM invites").all<{ t: number }>(),
   ]);

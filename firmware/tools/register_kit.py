@@ -2,7 +2,7 @@
 """Register a kit for shipping (W-888): ask it over USB who it is and record
 it on hosted, so its owner can set it up from the phone with no setup code.
 
-    ~/.platformio/penv/bin/python tools/register_kit.py --port /dev/cu.usbmodem2101 [--note "Order 1042"]
+    ~/.platformio/penv/bin/python tools/register_kit.py --port /dev/cu.usbmodem2101 --serial 2650FFC01-001 [--note "Order 1042"]
 
 Run it after flashing the release image. It sends Improv's Featherframe
 request (0xF0, W-848), which answers the frame's id, its key and what it is;
@@ -91,6 +91,7 @@ def admin_token() -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--port", required=True)
+    ap.add_argument("--serial", default="", help="the serial on its label, as bench.py burned it (W-1267)")
     ap.add_argument("--note", default="")
     ap.add_argument("--host", default="https://cloud.featherframe.app")
     ap.add_argument("--dry-run", action="store_true", help="ask the frame, register nothing")
@@ -99,7 +100,7 @@ def main() -> None:
     me = identity(args.port)
     kit = "ee02" if "ee02" in me.get("board", "").lower() else "ee03" if "ee03" in me.get("board", "").lower() else "other"
     body = {"device_id": me["id"], "key_hash": hashlib.sha256(me["key"].encode()).hexdigest(),
-            "kit": kit, "note": args.note}
+            "kit": kit, "note": args.note, "serial": args.serial}
     print(f"frame {me['id']} ({me.get('board', '?')}, {me.get('panel', '?')})")
     if args.dry_run:
         return

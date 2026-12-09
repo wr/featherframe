@@ -134,7 +134,7 @@ artwork, the label stock's layout and the book of serials and passwords live in
 ## Boxing a kit
 
 A kit's bench steps, in order: flash the release, burn its label (`bench.py`),
-register it (`register_kit.py`), then box it (`tools/box_kit.py`, W-1262). The
+register it with its serial (`register_kit.py --serial`), then box it (`tools/box_kit.py`, W-1262). The
 tool sends Featherframe's Improv command 0xF1 over USB. The frame sets NVS
 `box` and restarts into `boxFrame()`, which forgets the Wi-Fi, server and power
 mode it was tested with, paints `FF_SCR_WELCOME` ("Welcome! Plug in to begin

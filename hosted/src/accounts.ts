@@ -436,19 +436,24 @@ export async function resendInvite(env: Env, email: string): Promise<"sent" | "f
 
 // -- kits (W-888) ------------------------------------------------------------------
 /** A kit flashed for shipping: its owner may set it up with no invitation.
- * Registering it again (a new key after an erase) keeps whether it was used.
- * Null when the ID or the key's hash is not one. */
-export async function registerKit(env: Env, b: { device_id?: string; key_hash?: string; kit?: string; note?: string }):
+ * Registering it again (a new key after an erase) keeps whether it was used,
+ * and its serial unless a new one is given. Null when the ID, the key's hash
+ * or the serial (its label's, W-1267) is not one. */
+export async function registerKit(env: Env,
+    b: { device_id?: string; key_hash?: string; kit?: string; note?: string; serial?: string }):
     Promise<{ id: string; kit: string } | null> {
   const id = String(b.device_id || "").trim();
   const hash = String(b.key_hash || "").trim().toLowerCase();
+  const serial = String(b.serial || "").trim().toUpperCase();
   if (!/^[0-9A-Za-z:_-]{4,40}$/.test(id) || /^[0:]+$/.test(id) || !/^[0-9a-f]{64}$/.test(hash)) return null;
+  if (serial && !/^\d{4}FF[A-Z]\d{2}-\d{3}$/.test(serial)) return null;
   const kit = ["ee02", "ee03"].includes(String(b.kit)) ? String(b.kit) : "other";
   const note = String(b.note || "").slice(0, 120);
-  await env.DB.prepare(`INSERT INTO kits (device_id, key_hash, kit, note, registered_at) VALUES (?, ?, ?, ?, ?)
+  await env.DB.prepare(`INSERT INTO kits (device_id, key_hash, kit, note, serial, registered_at) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT (device_id) DO UPDATE SET key_hash = excluded.key_hash, kit = excluded.kit,
-    note = coalesce(nullif(excluded.note, ''), kits.note), registered_at = excluded.registered_at`)
-    .bind(id, hash, kit, note, now()).run();
+    note = coalesce(nullif(excluded.note, ''), kits.note), serial = coalesce(excluded.serial, kits.serial),
+    registered_at = excluded.registered_at`)
+    .bind(id, hash, kit, note, serial || null, now()).run();
   return { id, kit };
 }
 

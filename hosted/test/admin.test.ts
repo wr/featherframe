@@ -257,6 +257,41 @@ describe("the admin page", () => {
   });
 });
 
+describe("the kits table (W-1267)", () => {
+  it("shows each kit's serial, board and household: the one its frame is paired to, else the one that set it up", async () => {
+    await signIn("admin@example.com", "mine");
+    await household("h1", "one@example.com");      // its kit AAh101 was set up by h1, and is paired there
+    db.prepare("INSERT INTO households (id, created_at) VALUES ('h2', 1)").run();
+    db.prepare("INSERT INTO frames (device_id, household_id, key_hash, paired_at) VALUES ('10B41DE886D8', 'h2', 'k', 1)").run();
+    db.prepare(`INSERT INTO kits (device_id, key_hash, kit, serial, note, registered_at) VALUES
+      ('10B41DE886D8', 'k', 'ee03', '2650FFG01-002', 'bench', 3), ('441BF6838C88', 'k', 'ee02', '2650FFC01-001', '', 2)`).run();
+    const url = new URL(`https://${HOST}/admin`);
+    const html = await (await adminRoute(new Request(url, { headers: { Cookie: "ff_session=admin-session" } }), env, url)).text();
+    const kits = html.slice(html.indexOf("Kits ·"), html.indexOf("Audit log"));
+    const rows = [...kits.matchAll(/<tr><td>([\s\S]*?)<\/tr>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+    expect(kits).toContain("<th>Serial number</th><th>Board</th><th>Household</th>");
+    expect(rows).toEqual([
+      expect.stringMatching(/^2650FFG01-002 10B41DE886D8 EE03 · gray \(no login\) h2 bench \S+/),
+      expect.stringMatching(/^2650FFC01-001 441BF6838C88 EE02 · color Not set up \S+/),
+      expect.stringMatching(/^None AAh101 Other one@example\.com h1 · set up \S+ \S+ \S+/),
+    ]);
+  });
+
+  it("moves a note that is a serial into the serial (the bench put it there before)", () => {
+    const old = new DatabaseSync(":memory:");
+    const files = readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort();
+    const at = files.indexOf("0011_kit_serial.sql");
+    for (const f of files.slice(0, at)) old.exec(readFileSync(new URL(f, MIGRATIONS), "utf8"));
+    old.exec(`INSERT INTO kits (device_id, key_hash, note, registered_at) VALUES
+      ('A1', 'k', '2650FFC01-001', 1), ('A2', 'k', 'Order 1042', 1), ('A3', 'k', NULL, 1)`);
+    old.exec(readFileSync(new URL(files[at], MIGRATIONS), "utf8"));
+    expect(old.prepare("SELECT device_id, serial, note FROM kits ORDER BY device_id").all()).toEqual([
+      { device_id: "A1", serial: "2650FFC01-001", note: null },
+      { device_id: "A2", serial: null, note: "Order 1042" },
+      { device_id: "A3", serial: null, note: null }]);
+  });
+});
+
 // -- the API ---------------------------------------------------------------------
 function api(name: string, body: unknown, token = "tok") {
   return apiRoute(new Request(`https://${HOST}/_admin/${name}`, { method: "POST", body: JSON.stringify(body),
@@ -271,6 +306,15 @@ describe("the admin API", () => {
     expect((await api("kit", { device_id: "000000000000", key_hash: "ab".repeat(32) })).status).toBe(400);
     expect(log().map((l) => [l.admin, l.action, l.target, l.ok])).toEqual([
       ["api", "kit", "10B41DE886D8", 1], ["api", "kit", "000000000000", 0]]);
+  });
+
+  it("keeps a kit's serial, and keeps it when the kit is registered again without one (W-1267)", async () => {
+    const kit = (b: object) => api("kit", { device_id: "441BF6838C88", key_hash: "cd".repeat(32), kit: "ee02", ...b });
+    expect((await kit({ serial: "2650ffc01-001" })).status).toBe(200);
+    expect((await kit({ note: "re-keyed" })).status).toBe(200);
+    expect(db.prepare("SELECT serial, note FROM kits").get()).toEqual({ serial: "2650FFC01-001", note: "re-keyed" });
+    expect((await kit({ serial: "FFC01-1" })).status).toBe(400);
+    expect(db.prepare("SELECT serial FROM kits").get()).toEqual({ serial: "2650FFC01-001" });
   });
 
   it("invites, emailing unless told not to, and makes a sign-in link only for an invited address", async () => {

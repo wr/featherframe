@@ -159,7 +159,7 @@ def burn(folder, kind, port, cmd=ESPEFUSE, confirm=ask) -> str:
         raise Refused("The chip reads back something else. Don't stick a label on: check it first.")
     book.mark_burned(row, mac)
     return (f"Sheet {row.sheet}, label {row.position}: {row.serial}. Stick it on, unplug the board and plug it "
-            f"back in, then run register_kit.py with --note {row.serial}. Back up labels.csv.")
+            f"back in, then run register_kit.py with --note {row.serial}, and box_kit.py last. Back up labels.csv.")
 
 
 def main() -> int:

@@ -42,14 +42,8 @@ static_assert(FF_SCREENS_ROTATION == FF_BAKED_ROTATION,
 #else
 #include "ff_screens.h"    // baked 1-bit boot/setup panel screens (1404x1872)
 #endif
-// The first-run steps (W-894): a kit that starts on Featherframe Cloud asks
-// for no server, and says to scan the code the frame shows once it is online.
-// A kit with a password on its label shows it too (W-1261).
-#ifdef FF_HOSTED_DEFAULT
-#define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_CLOUD_LOCKED : FF_SCR_SETUP_CLOUD)
-#else
+// The first-run steps: a kit with a password on its label shows it (W-1261).
 #define FF_SCR_SETUP_SHOWN (setupPassword() ? FF_SCR_SETUP_LOCKED : FF_SCR_SETUP)
-#endif
 #define FF_TOAST_PORTAL_SHOWN (setupPassword() ? FF_TOAST_PORTAL_LOCKED : FF_TOAST_PORTAL)
 const char* setupPassword();
 
@@ -498,7 +492,7 @@ static const uint8_t* turnedTile(const uint8_t* t, size_t n) {
   const char* pw = t == ff_toast_tiles[FF_TOAST_PORTAL_LOCKED] ? setupPassword() : nullptr;
   if (!g_flip && !pw) return t;
   memcpy(g_tileBuf, t, n);
-  if (pw) ff_stamp_password(g_tileBuf, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, pw);
+  if (pw) ff_stamp_password(ff_pw_pill, g_tileBuf, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, pw);
   if (g_flip) rotate180(g_tileBuf, n);
   return g_tileBuf;
 }
@@ -736,6 +730,14 @@ static void startImprov() {
     if (strcmp(next, g_serverUrl) == 0) return false;
     strlcpy(g_serverUrl, next, sizeof(g_serverUrl));
     prefs.putString("server", g_serverUrl);
+    return true;
+  };
+  // The bench boxes the frame (W-1262): the welcome screen is painted by the
+  // next start (boxFrame), where nothing else has the panel or the radio.
+  hooks.box = [](bool* restart) -> bool {
+    if (!g_prefsReady) return false;
+    *restart = !prefs.getBool("box", false);   // asked twice: it is being painted
+    if (*restart) prefs.putBool("box", true);
     return true;
   };
   improvBegin("Featherframe", FF_FW_VERSION, FF_BOARD_ID, hooks);
@@ -1282,7 +1284,7 @@ static void stampTile(uint8_t* body, const FfScreenAsset& t, int x, int y, int w
     return;
   }
   if (t.data == ff_toast_tiles[FF_TOAST_PORTAL_LOCKED].data && setupPassword())
-    ff_stamp_password(tile, w / 2, h, FF_PW_TOAST_X, FF_PW_TOAST_Y, setupPassword());
+    ff_stamp_password(ff_pw_pill, tile, w / 2, h, FF_PW_TOAST_X, FF_PW_TOAST_Y, setupPassword());
   // A frame hung the other way up mirrors the window.
   if (g_flip) { rotate180(tile, n); x = flipX(x, w); y = flipY(y, h); }
   for (int r = 0; r < h; r++)
@@ -1508,7 +1510,7 @@ void showScreen(int idx) {
   uint8_t* body = g_scrBuf + FFF_HEADER_SIZE;
   ff_unpack(ff_screens[idx].data, ff_screens[idx].len, body);
   if (ff_pw_at[idx][0] >= 0 && setupPassword())
-    ff_stamp_password(body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
+    ff_stamp_password(ff_pw_card, body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
   if (g_flip) rotate180(body, FF_SCREEN_BYTES);
   if (displayFrame(g_scrBuf, total)) {
     g_glassScreen = (int8_t)idx;
@@ -1616,13 +1618,13 @@ void showScreen(int idx) {
   ff_unpack(ff_screens[idx].data, ff_screens[idx].len, body);
   if (idx == FF_SCR_SPLASH) stampVersion(body);
   if (ff_pw_at[idx][0] >= 0 && setupPassword())
-    ff_stamp_password(body, FF_GRAY_STRIDE, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
+    ff_stamp_password(ff_pw_card, body, FF_GRAY_STRIDE, FF_NATIVE_H, ff_pw_at[idx][0], ff_pw_at[idx][1], setupPassword());
   if (g_flip) rotate180(body, FF_SCREEN_BYTES);   // the partial windows below derive from this body
 
   g_loaderAnim.on = false;        // pause the sweep while the glass changes
   panelLock();
-  const bool entry = (idx == FF_SCR_SPLASH || idx == FF_SCR_SETUP || idx == FF_SCR_SETUP_CLOUD
-                      || idx == FF_SCR_SETUP_LOCKED || idx == FF_SCR_SETUP_CLOUD_LOCKED);
+  const bool entry = (idx == FF_SCR_SPLASH || idx == FF_SCR_SETUP || idx == FF_SCR_SETUP_LOCKED
+                      || idx == FF_SCR_WELCOME);
   if (entry || !havePrev) {
     displayFrame(buf, total);                      // full gray refresh (== bird plates)
     Serial.printf("screen %d full\n", idx);
@@ -2159,6 +2161,39 @@ static bool resumeGlass(bool forcePortal) {
   return FF_FULL_REFRESH && g_etag[0] && !forcePortal && !g_viaPortal;
 }
 
+// ---------------------------------------------------------------- boxing
+// The bench's last step (W-1262, tools/box_kit.py): the frame forgets the
+// network, server and power mode it was tested with, shows the welcome screen,
+// and sleeps with nothing to wake it. E-paper keeps the screen with the power
+// off, and plugging the frame in is an ordinary start, onto the setup steps.
+// Its key, rotation and mat stay: they go with the frame. Never returns.
+static void boxFrame() {
+  Serial.println("boxing: painting the welcome screen");
+  armWatchdog();
+  wm.resetSettings();
+  WiFi.mode(WIFI_OFF);
+  for (const char* k : {"server", "etag", "unpaired", "awake", "wake_min", "poll_s"})
+    if (prefs.isKey(k)) prefs.remove(k);
+  epaper.begin(0);
+  showScreenFull(FF_SCR_WELCOME);
+  prefs.remove("box");
+  if (g_glassScreen != FF_SCR_WELCOME) {
+    Serial.println("boxing: the welcome screen did not paint");
+    esp_task_wdt_delete(NULL);
+    ESP.restart();
+  }
+  Serial.println("boxing: done, unplug the frame");
+  Serial.flush();
+  delay(500);              // the bench reads it before USB goes
+  panelLock();
+#if FF_PANEL_RAIL_CUT
+  panelRailOff();
+#endif
+  ledSleep();
+  esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+  esp_deep_sleep_start();
+}
+
 // ---------------------------------------------------------------- setup
 void setup() {
   Serial.begin(115200);
@@ -2199,6 +2234,11 @@ void setup() {
 
   prefs.begin("featherframe", false);
   frameKey();              // made (once) before anything asks for it: Improv runs beside setup
+  // Unplugged while the welcome screen was painting: an ordinary start, so an
+  // owner's frame can never be held on it.
+  const esp_reset_reason_t why = esp_reset_reason();
+  bool box = prefs.getBool("box", false);
+  if (box && (why == ESP_RST_POWERON || why == ESP_RST_BROWNOUT)) { prefs.remove("box"); box = false; }
   g_prefsReady = true;
   prefs.getString("server", DEFAULT_SERVER_URL).toCharArray(g_serverUrl, sizeof(g_serverUrl));
   normalizeServerUrl(g_serverUrl, sizeof(g_serverUrl), DEFAULT_SERVER_URL);   // older saves may carry a trailing '/'
@@ -2224,6 +2264,8 @@ void setup() {
 #if !FF_FULL_REFRESH
   xTaskCreatePinnedToCore(loaderTask, "ffloader", 4096, nullptr, 1, nullptr, 1);
 #endif
+
+  if (box) boxFrame();
 
   // Release the button pins from any lingering RTC-IO / hold state left by a prior
   // deep-sleep (ext1 wake config), then set them up as digital inputs with pullups.

@@ -32,6 +32,10 @@ struct ImprovHooks {
   // returns true if it changed (the frame then restarts onto it).
   size_t (*identity)(const char** out, size_t max);
   bool (*setServer)(const char* url);
+  // Featherframe's own command (W-1262), the bench's last step before a kit
+  // goes in its box: start again onto the welcome screen. False while the
+  // frame is not ready to; `restart` says whether it has to start again for it.
+  bool (*box)(bool* restart);
 };
 
 // Starts the Improv task. `name`/`version`/`board` answer REQUEST_INFO.

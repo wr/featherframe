@@ -67,8 +67,9 @@ there is no separate onboarding checklist.
   wash over line; a threshold blobs it — do not change this back). The perch box
   takes its bit of base twig with it and re-dithers identically on both screens it
   appears on. Everything else stays 16-level gray.
-- The single **setup** screen (`screen_setup`) shares the splash birdhouse and fits
-  its card to the widest line; error/retry/corner tiles come from `error_assets()`.
+- The **setup** screen (`screen_setup`) shares the splash's setting and lays a card
+  over it, with the network, password and address in white tables (W-1262). The
+  **welcome** screen (`screen_welcome`) is the pair, for a frame in its box; error/retry/corner tiles come from `error_assets()`.
 - Gray output: fixed white‑point + gamma LUT `apply_curve()` (`WHITE_PT=246`,
   `GRAY_GAMMA=1.4`). MUST stay content‑independent — a mean‑based contrast maps the same
   birdhouse to different values per screen and makes the whole thing diff/flash.
@@ -76,7 +77,7 @@ there is no separate onboarding checklist.
   `firmware/src/ff_screens.h` (~1.4 MB), + `contact_sheet.png` preview.
 
 **Firmware** — `src/main.cpp`:
-- `showScreen(idx)`: entry screens (SPLASH/SETUP) do a full `displayFrame` (gray). Every
+- `showScreen(idx)`: entry screens (SPLASH/SETUP/WELCOME) do a full `displayFrame` (gray). Every
   other screen diffs vs the previous baked body, bands the changed native COLUMNS, and
   does a **windowed IT8951 update** per box (`tconLoadImage` + `tconDisplayArea`). The
   waveform is chosen per window by content: binary boxes (bird, wren, pills — baked

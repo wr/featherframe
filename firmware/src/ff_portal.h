@@ -48,8 +48,7 @@
 // - The Wi-Fi page: a heading with Refresh beside it, then the networks as a
 //   dropdown (W-1073, strongest first, as the scan sorts them; "Other…" shows
 //   a Network name field for a hidden network), Password (Show inside the
-//   field; gone for an open network; autocomplete off, or iOS offers to make
-//   up a new password). The server is the frame's own current
+//   field; gone for an open network). The server is the frame's own current
 //   one, else the one this build starts on. On Cloud a new owner sees only
 //   their Wi-Fi: "I have my own Featherframe server" under Save opens one
 //   address field (blank finds the server on the network, posted as "find")
@@ -104,7 +103,7 @@ var as=qa('a[data-ssid]',card),list=null,ls=q('label[for=s]'),pw=q('#p'),lp=q('l
 for(i=0;i<card.childNodes.length;i++){var tn=card.childNodes[i];if(tn.nodeType==3&&/No networks found/.test(tn.textContent)){
 var none=el('p','ffnote');txt(none,'No networks found.');card.replaceChild(none,tn);list=none;}}
 if(ls)ls.textContent='Network';
-if(pw){var at={autocomplete:'off',autocapitalize:'off',autocorrect:'off',spellcheck:'false'};for(var k in at)pw.setAttribute(k,at[k]);
+if(pw){var at={autocapitalize:'off',autocorrect:'off',spellcheck:'false'};for(var k in at)pw.setAttribute(k,at[k]);
 var pb=el('div','ffpw');pw.parentNode.insertBefore(pb,pw);pb.appendChild(pw);
 var sb=el('button','ffshow');sb.type='button';txt(sb,'Show');pb.appendChild(sb);
 sb.onclick=function(){var h=pw.type=='password';pw.type=h?'text':'password';sb.textContent=h?'Hide':'Show';};

@@ -47,8 +47,8 @@
 //   network is saved yet ("No AP set").
 // - The Wi-Fi page: a heading with a refresh icon beside it, then the networks
 //   as a list that opens in the card (W-1073, W-1265; strongest first, as the
-//   scan sorts them), each with its signal and a lock, or "Public". A native
-//   select can hold only text. "Other…" shows a Network name field for a
+//   scan sorts them), each with its signal, and a lock unless it is public. A
+//   native select can hold only text. "Other…" shows a Network name field for a
 //   hidden network. Then Password (Show inside the field; gone for a public
 //   network). The server is the frame's own current one, else the one this
 //   build starts on, and a line over Connect names it and says what the frame
@@ -118,7 +118,7 @@ if(as.length&&ls){list=el('button','ffnet');list.id='ffnet';list.type='button';l
 var nets=el('div','ffnets'),sel=null,rows=[];nets.style.display='none';
 function open(on){nets.style.display=on?'':'none';list.setAttribute('aria-expanded',on?'true':'false');}
 function face(e,n){e.innerHTML='';txt(e.appendChild(el('span','ffname')),n?n.name:'Choose a network');if(!n||n.other)return;
-if(n.lock)e.appendChild(el('span','ffic',LOCK));else txt(e.appendChild(el('span','ffpub')),'Public');
+if(n.lock)e.appendChild(el('span','ffic',LOCK));
 e.appendChild(el('span','ffic ffs'+n.bars,WIFI));e.setAttribute('aria-label',n.name+', '+(n.lock?'private':'public')+', signal '+n.bars+' of 4');}
 function pickNet(n,user){sel=n;face(list,n);list.className='ffnet'+(n?'':' ffempty');
 for(var j=0;j<rows.length;j++)rows[j].b.setAttribute('aria-pressed',rows[j]==n?'true':'false');
@@ -202,7 +202,6 @@ button.ffrow+.ffrow{border-top:1px solid var(--hair)}
 button.ffrow:hover,button.ffrow[aria-pressed=true]{background:var(--inset)}
 .ffname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ffic{flex:none;height:16px;color:var(--ink-2)}.ffic svg{display:block;height:16px}
-.ffpub{flex:none;font-size:13px;color:var(--muted)}
 .ffs1 path,.ffs2 path+path,.ffs3 path+path+path{opacity:.22}
 .ffpw{position:relative}
 .ffpw input{padding-right:66px}

@@ -49,16 +49,20 @@ _EXPIRES_BASELINE = 1806
 # across there, ~55 mm on the EE02.
 SETUP_LINE = "SCAN WITH YOUR PHONE TO SET UP"
 SETUP_OR_LINES = ("OR ENTER THE CODE AT", "CLOUD.FEATHERFRAME.APP")
+SETUP_POWER_LINE = "KEEP YOUR FRAME PLUGGED IN"
+# The code is replaced on its own, so its date is when the next one comes.
+RENEWS_LINE = "CODE RENEWS"
 _QR_MODULE_PX = 10
 _ROW_WORDMARK_BASELINE = 1290
 _ROW_WORDMARK_SIZE = 104
 # The bough sits this much higher on this screen, for the row's room; its
 # highest twig stays inside the 4 % mat.
 _ROW_BOUGH_LIFT = 45
-_ROW_TOP = 1395
+_ROW_TOP = 1373
 _ROW_GAP = 40
 _ROW_LINE_SIZE = 28
 _ROW_CODE_SIZE = 112
+_ROW_LEADING = 1.6
 
 
 def since_words(since: datetime) -> str:
@@ -105,9 +109,9 @@ def setup_qr(url: str) -> Image.Image:
 
 def _setup_lines(code: str, expires: str) -> list:
     lines = [(code, _ROW_CODE_SIZE, theme.INK), (SETUP_LINE, _ROW_LINE_SIZE, theme.INK_MEDIUM)]
-    lines += [(t, _ROW_LINE_SIZE, theme.INK_MEDIUM) for t in SETUP_OR_LINES]
+    lines += [(t, _ROW_LINE_SIZE, theme.INK_MEDIUM) for t in (*SETUP_OR_LINES, SETUP_POWER_LINE)]
     if expires:
-        lines.append((f"CODE EXPIRES {expires}".upper(), _ROW_LINE_SIZE, theme.INK_MEDIUM))
+        lines.append((f"{RENEWS_LINE} {expires}".upper(), _ROW_LINE_SIZE, theme.INK_MEDIUM))
     return lines
 
 
@@ -130,7 +134,7 @@ def _setup_row(type_: Image.Image, code: str, expires: str, url: str) -> None:
     type_.paste(qr, (qr_left, _ROW_TOP))
     left = qr_left + qr.width + _ROW_GAP
     # The block's middle on the QR's middle; the code a larger step from its lines.
-    steps = [0] + [_ROW_CODE_SIZE * 0.9] + [_ROW_LINE_SIZE * 1.85] * (len(lines) - 2)
+    steps = [0] + [_ROW_CODE_SIZE * 0.9] + [_ROW_LINE_SIZE * _ROW_LEADING] * (len(lines) - 2)
     height = sum(steps)
     base = _ROW_TOP + qr.height / 2 - height / 2 + _ROW_CODE_SIZE * 0.35
     y = base
@@ -163,7 +167,7 @@ def render_pairing(code: str, color: bool = False, expires: str = "",
         typography.draw_engraved(draw, cx, _PAIRING_LINE_BASELINE, PAIRING_LINE,
                                  _PAIRING_LINE_SIZE, theme.INK_MEDIUM)
         if expires:
-            typography.draw_engraved(draw, cx, _EXPIRES_BASELINE, f"CODE EXPIRES {expires}".upper(),
+            typography.draw_engraved(draw, cx, _EXPIRES_BASELINE, f"{RENEWS_LINE} {expires}".upper(),
                                      _PAIRING_LINE_SIZE, theme.INK_MEDIUM)
     mode, name = ("RGB", "bough_color.png") if color else ("L", "bough.png")
     art = Image.new(mode, type_.size, "white")

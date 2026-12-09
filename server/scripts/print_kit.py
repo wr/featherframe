@@ -94,7 +94,7 @@ def setup_screen() -> Image.Image:
     lines = welcome._setup_lines(code, expires)
     qx, qy = welcome.setup_qr_origin(code, expires, url)
     left = qx + qr.width + welcome._ROW_GAP
-    steps = [0] + [welcome._ROW_CODE_SIZE * 0.9] + [welcome._ROW_LINE_SIZE * 1.85] * (len(lines) - 2)
+    steps = [0] + [welcome._ROW_CODE_SIZE * 0.9] + [welcome._ROW_LINE_SIZE * welcome._ROW_LEADING] * (len(lines) - 2)
     y = qy + qr.height / 2 - sum(steps) / 2 + welcome._ROW_CODE_SIZE * 0.35
 
     draw = ImageDraw.Draw(im)

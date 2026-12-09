@@ -1,4 +1,4 @@
-"""The on-demand status plate (frame button 3) renders at panel size with the
+"""The on-demand status plate (the three-dot button) renders at panel size with the
 device-supplied numbers, and degrades cleanly when nothing is known."""
 from __future__ import annotations
 

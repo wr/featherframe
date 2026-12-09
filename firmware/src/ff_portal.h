@@ -37,7 +37,7 @@
 // back to its picture, not to a pairing code or "add this frame".
 #define FF_PORTAL_ADDED_HEAD "<script>var ffAdded=1;</script>"
 
-// A frame that already knows its network (the KEY2 hold) gets the Wi-Fi form
+// A frame that already knows its network (the KEY3 hold) gets the Wi-Fi form
 // without the scan, that network filled in (W-852).
 #define FF_PORTAL_MENU_HTML "<form action='/0wifi' method='get'><button>Connect to Wi-Fi</button></form><br/>\n"
 

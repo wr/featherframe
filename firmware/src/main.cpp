@@ -648,7 +648,7 @@ void goToSleep(uint32_t minutes) {
   // domain stays powered (esp_sleep.h: "internal pullups don't work when RTC
   // peripherals are powered off") — without it the pins float and ext1
   // ANY_LOW either never fires or fires at once.
-  for (gpio_num_t p : {PIN_KEY0, PIN_KEY1, PIN_KEY2}) {
+  for (gpio_num_t p : {PIN_KEY1, PIN_KEY2, PIN_KEY3}) {
     rtc_gpio_pulldown_dis(p);
     rtc_gpio_pullup_en(p);
   }
@@ -861,7 +861,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   WiFi.mode(WIFI_STA);
   wm.setTitle("Featherframe");
   // A new frame opens on the network list (W-895): there is nothing else to
-  // do first. A frame that knows its network (the KEY2 hold) keeps the menu.
+  // do first. A frame that knows its network (the KEY3 hold) keeps the menu.
   static String head;
   head = FPSTR(PORTAL_CSS);
   if (!wm.getWiFiIsSaved()) {
@@ -880,7 +880,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   wm._preloadwifiscan = true;
   wm._asyncScan = true;
   wm._scancachetime = 10 * 60 * 1000;
-  // A frame that already knows its network (the KEY2 hold) gets Configure
+  // A frame that already knows its network (the KEY3 hold) gets Configure
   // WiFi as the form without the scan, that network filled in (W-852). The
   // scan runs inside the request, ~4 s over every channel, taking the setup AP
   // off its channel under the phone that asked: from a running frame the
@@ -891,7 +891,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   if (wm.getWiFiIsSaved()) wm.setMenu(menuKnown, 5);
   else wm.setMenu(menuNew, 5);
   // WiFiManager keeps the registered pointer forever and never dedupes, and
-  // ensureWifi is re-entered from loop()'s KEY2 handler — so the parameter
+  // ensureWifi is re-entered from loop()'s KEY3 handler — so the parameter
   // lives in static storage and registers exactly once.
   // The server, chosen on the Wi-Fi form (W-899): Featherframe Cloud or
   // self-hosted, as two choices the page's script draws over this field
@@ -911,7 +911,7 @@ bool ensureWifi(bool openPortal, bool showBoot) {
   // With saved credentials a failed connect must NOT fall into the portal — a
   // router blip would otherwise swap the glass to setup steps and burn ten
   // minutes of AP mode per attempt. The portal is for first run (no saved
-  // network) and the explicit KEY2-hold only.
+  // network) and the explicit KEY3-hold only.
   wm.setEnableConfigPortal(openPortal || !wm.getWiFiIsSaved());
 
   // Panel: the setup steps appear when the captive portal (AP) opens; the
@@ -2227,7 +2227,7 @@ void setup() {
 
   // Release the button pins from any lingering RTC-IO / hold state left by a prior
   // deep-sleep (ext1 wake config), then set them up as digital inputs with pullups.
-  for (gpio_num_t p : {PIN_KEY0, PIN_KEY1, PIN_KEY2}) {
+  for (gpio_num_t p : {PIN_KEY1, PIN_KEY2, PIN_KEY3}) {
     rtc_gpio_hold_dis(p);
     rtc_gpio_deinit(p);
     pinMode(p, INPUT_PULLUP);
@@ -2237,7 +2237,7 @@ void setup() {
   // a low-battery hold must not leave the IT8951 awake (begin() wakes it and
   // only update() puts it back to sleep) through a four-hour deep sleep. This
   // also samples the cell at rest, not under the panel-init load. The cost:
-  // a power-on KEY2 hold on a flat cell is not honoured until it is charged.
+  // a power-on KEY3 hold on a flat cell is not honoured until it is charged.
   float vbat = readBatteryVoltage();
   int pct = batteryPercent(vbat);
   Serial.printf("battery: %.3f V (%d%%)\n", vbat, pct);
@@ -2255,7 +2255,7 @@ void setup() {
   epaper.begin(0);                          // full init once; the panel stays warm
   armWatchdog();
 
-  // Hold KEY2 at boot -> wipe Wi-Fi/server settings and open the setup portal.
+  // Hold KEY3 at boot -> wipe Wi-Fi/server settings and open the setup portal.
   // Read it here, right after begin(): the splash's update() puts the T-CON
   // to sleep, and the keys don't register while it is (see PIN_PANEL_PWR).
   bool forcePortal = (digitalRead(PIN_PORTAL_RESET) == LOW);
@@ -2291,15 +2291,15 @@ void setup() {
   g_sleepWake = true;
 
   uint64_t keyBits = buttonWake ? esp_sleep_get_ext1_wakeup_status() : 0;
-  bool keyCheck   = keyBits & (1ULL << PIN_KEY0);
-  bool keyCollage = keyBits & (1ULL << PIN_KEY1);
-  bool keyStatus  = keyBits & (1ULL << PIN_KEY2);
+  bool keyCheck   = keyBits & (1ULL << PIN_KEY1);
+  bool keyCollage = keyBits & (1ULL << PIN_KEY2);
+  bool keyStatus  = keyBits & (1ULL << PIN_KEY3);
   snprintf(g_wakeInfo, sizeof(g_wakeInfo), "cause=%d keys=0x%llx", (int)cause,
            (unsigned long long)keyBits);
 
   // Panel next (battery was read above, before it): the keys only read while
   // the panel side is powered and the T-CON awake (see PIN_PANEL_PWR), so the
-  // power-on hold and the 3 s KEY2 hold below can't be sampled before begin().
+  // power-on hold and the 3 s KEY3 hold below can't be sampled before begin().
   epaper.begin(fromDeepSleep ? FF_WAKE_BEGIN : 0);
 
   bool forcePortal = (!buttonWake && digitalRead(PIN_PORTAL_RESET) == LOW);
@@ -2309,7 +2309,7 @@ void setup() {
     if (millis() - t0 >= PORTAL_HOLD_MS) { forcePortal = true; keyStatus = false; }
   }
   if (forcePortal && !fromDeepSleep) {
-    Serial.println("factory reset requested");   // power-on + held KEY2 only
+    Serial.println("factory reset requested");   // power-on + held KEY3 only
     wm.resetSettings();
   }
 
@@ -2506,23 +2506,24 @@ static void startPushTask() {
 
 // Run a button's action: an instant pill for feedback, then fetch + paint. A new
 // plate paints over the pill; on a no-change check the pill becomes "Already up-to-date".
+// `key` is the number on the board and the dots on the case: 1, 2 or 3.
 void doButton(int key) {
   float vbat = readBatteryVoltage();
   int pct = batteryPercent(vbat);
-  if (key == 0) {                             // KEY0: check now
+  if (key == 1) {                             // KEY1: check now
     g_viewHoldUntil = 0;                      // asking for the bird ends a view hold
     showToast(FF_TOAST_CHECKING);
     FetchResult r = fetchAndRender(FRAME_PATH, true, vbat, pct);
     if (r == FETCH_NOCHANGE)      showToast(FF_TOAST_UP_TO_DATE);
     else if (r == FETCH_UPDATED)  g_toast.active = false;   // new plate replaced it
     else                          showToast(FF_TOAST_CHECK_FAILED);
-  } else if (key == 1) {                      // KEY1: collage
+  } else if (key == 2) {                      // KEY2: collage
     showToast(FF_TOAST_COLLAGE);
     FetchResult r = fetchAndRender(VIEW_COLLAGE_PATH, false, vbat, pct);
     if (r == FETCH_NOTFOUND)      showToast(FF_TOAST_NO_COLLAGE);
     else if (r == FETCH_UPDATED)  { g_toast.active = false; g_viewHoldUntil = millis() + FF_VIEW_HOLD_MS; }
     else                          showToast(FF_TOAST_COLLAGE_FAILED);
-  } else {                                    // KEY2 tap: status
+  } else {                                    // KEY3 tap: status
     showToast(FF_TOAST_STATUS);
     FetchResult r = fetchAndRender(VIEW_STATUS_PATH, false, vbat, pct);
     if (r == FETCH_UPDATED)       { g_toast.active = false; g_viewHoldUntil = millis() + FF_VIEW_HOLD_MS; }
@@ -2532,20 +2533,20 @@ void doButton(int key) {
   Serial.printf("button %d handled\n", key);
 }
 
-// Debounced active-low edge detect. Returns 0/1/2 on a fresh press, else -1.
+// Debounced active-low edge detect. Returns the key (1, 2 or 3) on a fresh press, else 0.
 int pollButton() {
   static uint8_t prev[3] = {HIGH, HIGH, HIGH};
-  const int pins[3] = {PIN_KEY0, PIN_KEY1, PIN_KEY2};
+  const int pins[3] = {PIN_KEY1, PIN_KEY2, PIN_KEY3};
   for (int i = 0; i < 3; i++) {
     int v = digitalRead(pins[i]);
     if (v == LOW && prev[i] == HIGH) {
       delay(15);
-      if (digitalRead(pins[i]) == LOW) { prev[i] = LOW; return i; }
+      if (digitalRead(pins[i]) == LOW) { prev[i] = LOW; return i + 1; }
     } else if (v == HIGH) {
       prev[i] = HIGH;
     }
   }
-  return -1;
+  return 0;
 }
 
 void loop() {
@@ -2558,10 +2559,10 @@ void loop() {
   }
   keepWifi();
   int k = pollButton();
-  if (k == 2) {
-    // KEY2: hold PORTAL_HOLD_MS -> setup portal; a quick tap -> status view.
+  if (k == 3) {
+    // KEY3: hold PORTAL_HOLD_MS -> setup portal; a quick tap -> status view.
     uint32_t t0 = millis();
-    while (digitalRead(PIN_KEY2) == LOW && millis() - t0 < PORTAL_HOLD_MS) delay(20);
+    while (digitalRead(PIN_KEY3) == LOW && millis() - t0 < PORTAL_HOLD_MS) delay(20);
     if (millis() - t0 >= PORTAL_HOLD_MS) {
       // The runtime hold does NOT wipe credentials — the portal itself can
       // change networks, and an accidental three-second press must not orphan
@@ -2586,9 +2587,9 @@ void loop() {
         }
       }
     } else {
-      doButton(2);
+      doButton(3);
     }
-  } else if (k >= 0) {
+  } else if (k > 0) {
     doButton(k);
   }
   if (g_toast.active && millis() - g_toast.shownAt >= TOAST_HOLD_MS) clearToast();

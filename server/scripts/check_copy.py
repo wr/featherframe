@@ -41,6 +41,7 @@ RETIRED = {
     r"\bviewers?\b": "frame, or screen",
     r"\bweb app\b": "webapp",
     r"(?<!self-)\bhosted\b": "Featherframe Cloud (or self-hosted)",
+    r"\b(?:hold|press|tap) (?:\*\*)?(?:KEY ?\d|RESET)\b": "the one- to four-dot button",
 }
 # And in the webapp, where an owner reads them as labels. The wiki may
 # name BirdNET-Pi's dashboard, or the books' plates once it has said what

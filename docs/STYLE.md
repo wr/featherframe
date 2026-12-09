@@ -68,6 +68,7 @@ Use the left column. The right column is what not to say.
 | frame | Any screen Featherframe draws for: a kit, a TRMNL, a tablet, an e-reader. | viewer, device, display, client, primary frame, active frame |
 | screen | The physical glass or device, when it matters which kind. "Other screens" is the wiki's page for tablets and e-readers. | |
 | kit | A Seeed XIAO ePaper kit (EE03, EE02) running Featherframe firmware. | board (except where the board itself is meant) |
+| one-dot, two-dot, three-dot, four-dot button | The buttons on a kit, as the case marks them, counting from the USB-C port. "Hold the three-dot button for 3 seconds." Name the board's own marks (KEY1, KEY2, KEY3, RESET) only for someone who built a frame without the case. | KEY3, button 3, the reset button |
 | e-paper | The screen technology. | e-ink, eInk (E Ink is a brand) |
 | detection | One identification by the detector. | bird, sighting, hit |
 | species | The kind of bird. "A species new today." | bird |

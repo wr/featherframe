@@ -12,7 +12,7 @@ kit. /ffstate answers "joining", then "joined" a few seconds after a Save.
 
 The frame's state is picked on the index, /_: a new frame (no network saved,
 opens on the Wi-Fi list), a frame set up on its server that knows its network
-(the KEY2 hold), one that knows its network but is not set up yet (a pairing
+(the KEY3 hold), one that knows its network but is not set up yet (a pairing
 code, or waiting to be added; W-903), or one whose last join failed (wrong
 password, network not found, or neither); a failed frame never joins, so the
 page after Save gives up after 40 s. /_mode?m=<state>&srv=cloud|self&join=<s>
@@ -208,8 +208,8 @@ class Portal:
 
     def index(self) -> str:
         links = [("/_mode?m=new", "New frame: opens on the Wi-Fi list"),
-                 ("/_mode?m=known", "Set up on Featherframe Cloud, knows its network (KEY2 hold): menu"),
-                 ("/_mode?m=known&srv=self", "Set up on a self-hosted server, knows its network (KEY2 hold): menu"),
+                 ("/_mode?m=known", "Set up on Featherframe Cloud, knows its network (KEY3 hold): menu"),
+                 ("/_mode?m=known&srv=self", "Set up on a self-hosted server, knows its network (KEY3 hold): menu"),
                  ("/_mode?m=waiting", "Knows its network, shows its pairing code: menu"),
                  ("/_mode?m=waiting&srv=self", "Knows its network, waiting to be added on a self-hosted server: menu"),
                  ("/_mode?m=wrongpw", "Last join failed, wrong password: menu"),

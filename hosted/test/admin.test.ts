@@ -283,12 +283,15 @@ describe("the kits table (W-1267)", () => {
     const at = files.indexOf("0011_kit_serial.sql");
     for (const f of files.slice(0, at)) old.exec(readFileSync(new URL(f, MIGRATIONS), "utf8"));
     old.exec(`INSERT INTO kits (device_id, key_hash, note, registered_at) VALUES
-      ('A1', 'k', '2650FFC01-001', 1), ('A2', 'k', 'Order 1042', 1), ('A3', 'k', NULL, 1)`);
+      ('A1', 'k', '2650FFC01-001', 1), ('A2', 'k', 'Order 1042', 1), ('A3', 'k', NULL, 1),
+      ('A4', 'k', '2650FFC01-0O1', 1), ('A5', 'k', '2650FF901-001', 1)`);
     old.exec(readFileSync(new URL(files[at], MIGRATIONS), "utf8"));
     expect(old.prepare("SELECT device_id, serial, note FROM kits ORDER BY device_id").all()).toEqual([
       { device_id: "A1", serial: "2650FFC01-001", note: null },
       { device_id: "A2", serial: null, note: "Order 1042" },
-      { device_id: "A3", serial: null, note: null }]);
+      { device_id: "A3", serial: null, note: null },
+      { device_id: "A4", serial: null, note: "2650FFC01-0O1" },
+      { device_id: "A5", serial: null, note: "2650FF901-001" }]);
   });
 });
 

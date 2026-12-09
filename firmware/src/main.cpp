@@ -669,6 +669,21 @@ void goToSleep(uint32_t minutes) {
 // off. RTC-backed so the decision survives the long sleep it triggers.
 RTC_DATA_ATTR bool g_lowBatt = false;
 
+// A low startup reading, taken again until it is sure (FF_LOW_BATT_CHECKS):
+// the reading to go by, or 0 for a pin that swings, which has no pack on it.
+static float settledBattery(float vbat) {
+  const float low = g_lowBatt ? FF_LOW_BATT_RESUME_V : FF_LOW_BATT_V;
+  float lo = vbat, hi = vbat;
+  for (int i = 0; i < FF_LOW_BATT_CHECKS && vbat >= FF_BATT_ABSENT_V && vbat < low; i++) {
+    delay(FF_LOW_BATT_CHECK_MS);
+    vbat = readBatteryVoltage();
+    lo = min(lo, vbat);
+    hi = max(hi, vbat);
+  }
+  if (vbat >= FF_BATT_ABSENT_V && vbat < low && hi - lo > FF_BATT_SWING_V) return 0;
+  return vbat;
+}
+
 static bool lowBatteryHold(float vbat) {
   if (vbat < FF_BATT_ABSENT_V) { g_lowBatt = false; return false; }   // no pack (USB-only)
   if (g_lowBatt) { if (vbat >= FF_LOW_BATT_RESUME_V) g_lowBatt = false; }
@@ -2280,7 +2295,7 @@ void setup() {
   // only update() puts it back to sleep) through a four-hour deep sleep. This
   // also samples the cell at rest, not under the panel-init load. The cost:
   // a power-on KEY3 hold on a flat cell is not honoured until it is charged.
-  float vbat = readBatteryVoltage();
+  float vbat = settledBattery(readBatteryVoltage());
   int pct = batteryPercent(vbat);
   Serial.printf("battery: %.3f V (%d%%)\n", vbat, pct);
   // Even the always-awake build sleeps on an empty cell — the alternative is

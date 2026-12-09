@@ -7,7 +7,10 @@ disagree.
 ## Building
 
 The firmware builds on the pioarduino fork of the espressif32 platform
-(Arduino-ESP32 v3, IDF 5). On the mainline platform (Arduino-ESP32 2.0.x)
+(Arduino-ESP32 v3, IDF 5), pinned in `platformio.ini` with its libraries.
+Test a new version on a frame, against Cloud, before moving the pin:
+Arduino-ESP32 4 refuses HTTPS without a trust anchor, so 0.2.13 and 0.2.14,
+built on it, could not reach Cloud. On the mainline platform (Arduino-ESP32 2.0.x)
 the EE03's IT8951 T-CON does not configure the panel from cold: `update()`
 completes and no pixels change. `main.cpp` includes `<FS.h>` and
 `using namespace fs;` before `WebServer.h`, which uses an unqualified `FS`

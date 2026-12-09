@@ -34,6 +34,9 @@ def render_pairing(code: str, panel: str = "", facts: dict | None = None,
            "reported": {"panel": panel or None, "facts": {k: v for k, v in (facts or {}).items() if v} or None},
            "set": {"panel_rotation": rotation} if rotation is not None else {}}
     cfg = frames_mod.frame_config(row, Config())
+    # Drawn to the glass's edge, as the kit's own baked screens are: the bough
+    # runs under the mat, and the type already stands clear of it.
+    cfg.mat_inset_pct = 0.0
     sheet = welcome.render_pairing(code[:12], color=cfg.panel_spec.color, expires=expires[:48],
                                    url=url[:80])
     return pipeline.render_image(sheet, cfg, "welcome", ""), cfg

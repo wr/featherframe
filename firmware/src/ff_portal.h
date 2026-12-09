@@ -209,7 +209,7 @@ button.ffshow{position:absolute;top:0;right:0;bottom:0;width:auto;padding:0 14px
 .ffpw input:disabled+.ffshow{display:none}
 #showpass{margin:12px 6px 0 2px;vertical-align:middle}
 label[for=showpass]{display:inline-block;margin:12px 0 0;vertical-align:middle;color:var(--ink-2)}
-button.fflink{display:block;width:auto;margin:12px auto 0;padding:4px 2px;font-size:13px;font-weight:400;color:var(--muted);background:none;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+button.fflink{display:block;width:auto;margin:30px auto 0;padding:4px 2px;font-size:13px;font-weight:400;color:var(--muted);opacity:.75;background:none;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
 button.fflink:hover{color:var(--ink-2);background:none}
 .ffserver small{display:block;margin-top:6px;font-size:13px;line-height:1.45;color:var(--muted)}
 .ffnote{font-size:13px;line-height:1.45;color:var(--muted);margin:14px 0 0}.ffnote strong{font-weight:600;color:var(--ink)}

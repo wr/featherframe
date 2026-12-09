@@ -44,7 +44,8 @@ An unclaimed kit's pairing screen also carries a QR of its setup page
 (`hosted/src/setup.ts`; the same page from its six letters typed on
 the sign-in page). That page makes the account, picks the detection
 source and claims the frame. A new account needs an invitation: the kit
-registered at fulfillment (`firmware/tools/register_kit.py` → D1 `kits`), or
+registered at fulfillment (`firmware/tools/register_kit.py` → D1 `kits`, with its label's
+serial), or
 the email invited from the waitlist. There are no setup codes. Viewers pair the same way (`viewers.ts`): a TRMNL client is known by
 its `ID` plus its access token (which `/api/setup` hands out here), the kiosk
 page by its id plus a key it keeps in localStorage (`&key=`). Unclaimed, a

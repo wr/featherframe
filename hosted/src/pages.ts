@@ -212,7 +212,8 @@ export type AdminData = {
   }[];
   usage: Usage;
   log: { at: number; admin: string; action: string; target: string | null; ok: number; result: string }[];
-  kits: { device_id: string; kit: string | null; note: string | null; registered_at: number; used_at: number | null; email: string | null }[];
+  kits: { device_id: string; kit: string | null; serial: string | null; note: string | null; registered_at: number;
+          used_at: number | null; household_id: string | null; email: string | null }[];
   // When each began, in Unix seconds (W-923).
   growth: { signups: number[]; invites: number[]; households: number[] };
 };
@@ -282,6 +283,9 @@ function usageCard(u: Usage): string {
 }
 
 /** "4 min ago", "3 h ago", "12 Sep". */
+/** The kits' boards, as Seeed names them, with their screens. */
+const BOARDS: Record<string, string> = { ee02: "EE02 · color", ee03: "EE03 · gray" };
+
 function ago(ms: number | null): string {
   if (!ms) return "never";
   const s = (Date.now() - ms) / 1000;
@@ -452,10 +456,12 @@ export function adminPage(d: AdminData, toast: Toast | null, actingAs = false, o
     }).join("")}
     </tbody></table>` : `<p class="empty">No households yet.</p>`;
 
-  const kits = d.kits.length ? `<table><thead><tr><th>Kit</th><th>Note</th><th>Set up by</th><th>Registered</th></tr></thead><tbody>
-    ${d.kits.map((k) => `<tr><td>${e((k.kit || "").toUpperCase())} <span class="muted">${e(k.device_id.slice(-6))}</span></td>
+  const kits = d.kits.length ? `<table><thead><tr><th>Serial number</th><th>Board</th><th>Household</th><th>Note</th><th>Registered</th></tr></thead><tbody>
+    ${d.kits.map((k) => `<tr><td>${k.serial ? e(k.serial) : `<span class="muted">None</span>`}<br><span class="muted hid">${e(k.device_id)}</span></td>
+      <td>${e(BOARDS[k.kit || ""] || "Other")}</td>
+      <td>${k.household_id ? `${e(k.email || "(no login)")}<br><span class="muted hid">${e(k.household_id)}${k.used_at ? ` · set up ${ago(k.used_at * 1000)}` : ""}</span>`
+        : `<span class="muted">Not set up</span>`}</td>
       <td class="muted">${e(k.note || "")}</td>
-      <td>${k.used_at ? `${e(k.email || "(gone)")} <span class="muted">· ${ago(k.used_at * 1000)}</span>` : `<span class="muted">Not yet</span>`}</td>
       <td class="num muted">${ago(k.registered_at * 1000)}</td></tr>`).join("")}
     </tbody></table>` : `<p class="empty">No kits registered. Run firmware/tools/register_kit.py after flashing one.</p>`;
 

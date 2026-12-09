@@ -48,8 +48,8 @@
 // - The Wi-Fi page: a heading with Refresh beside it, then the networks as a
 //   dropdown (W-1073, strongest first, as the scan sorts them; "Other…" shows
 //   a Network name field for a hidden network), Password (Show inside the
-//   field; gone for an open network; on Apple devices a text field drawn as
-//   dots, because iOS offers to make up a new password for a real one). The server is the frame's own current
+//   field; gone for an open network; autocomplete off, or iOS offers to make
+//   up a new password). The server is the frame's own current
 //   one, else the one this build starts on. On Cloud a new owner sees only
 //   their Wi-Fi: "I have my own Featherframe server" under Save opens one
 //   address field (blank finds the server on the network, posted as "find")
@@ -104,12 +104,10 @@ var as=qa('a[data-ssid]',card),list=null,ls=q('label[for=s]'),pw=q('#p'),lp=q('l
 for(i=0;i<card.childNodes.length;i++){var tn=card.childNodes[i];if(tn.nodeType==3&&/No networks found/.test(tn.textContent)){
 var none=el('p','ffnote');txt(none,'No networks found.');card.replaceChild(none,tn);list=none;}}
 if(ls)ls.textContent='Network';
-if(pw){var ap=/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent),at={autocomplete:ap?'off':'current-password',autocapitalize:'off',autocorrect:'off',spellcheck:'false'};
-if(ap){var np=el('input','ffdots');np.type='text';np.id=np.name='p';np.maxLength=64;np.placeholder=pw.placeholder;np.value=pw.value;pw.parentNode.replaceChild(np,pw);pw=np;}
-for(var k in at)pw.setAttribute(k,at[k]);
+if(pw){var at={autocomplete:'off',autocapitalize:'off',autocorrect:'off',spellcheck:'false'};for(var k in at)pw.setAttribute(k,at[k]);
 var pb=el('div','ffpw');pw.parentNode.insertBefore(pb,pw);pb.appendChild(pw);
 var sb=el('button','ffshow');sb.type='button';txt(sb,'Show');pb.appendChild(sb);
-sb.onclick=function(){var h=sb.textContent=='Show';if(ap)pw.className=h?'':'ffdots';else pw.type=h?'text':'password';sb.textContent=h?'Hide':'Show';};
+sb.onclick=function(){var h=pw.type=='password';pw.type=h?'text':'password';sb.textContent=h?'Hide':'Show';};
 gone(q('#showpass'));gone(q('label[for=showpass]'));}
 if(as.length&&ls){list=el('select','ffsel');list.id='ffnet';list.required=true;
 var lk={},o=el('option');o.value='';o.disabled=true;txt(o,'Choose a network');list.appendChild(o);
@@ -185,8 +183,6 @@ select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--
 select:invalid{color:var(--faint)}select option{color:var(--ink)}
 .ffpw{position:relative}
 .ffpw input{padding-right:66px}
-.ffdots{-webkit-text-security:disc}
-.ffdots::placeholder{-webkit-text-security:none}
 button.ffshow{position:absolute;top:0;right:0;bottom:0;width:auto;padding:0 14px;font-size:14px;color:var(--accent);background:none;border-radius:0 8px 8px 0}
 .ffpw input:disabled+.ffshow{display:none}
 #showpass{margin:12px 6px 0 2px;vertical-align:middle}

@@ -45,17 +45,19 @@
 // - Every page: one card under the wordmark. WiFiManager's status line goes to
 //   the top of it, said plainly after a failed join, and not at all when no
 //   network is saved yet ("No AP set").
-// - The Wi-Fi page: a heading with Refresh beside it, then the networks as a
-//   dropdown (W-1073, strongest first, as the scan sorts them; "Other…" shows
-//   a Network name field for a hidden network), Password (Show inside the
-//   field; gone for an open network). The server is the frame's own current
-//   one, else the one this build starts on. On Cloud a new owner sees only
-//   their Wi-Fi: "I have my own Featherframe server" under Save opens one
-//   address field (blank finds the server on the network, posted as "find")
-//   and becomes "Use Featherframe Cloud instead".
-//   Under Save, what the frame shows next for that choice: its picture again
-//   for a frame already set up that stays on its server (W-903).
-// - The page after Save asks the frame how joining goes (/ffstate) and says
+// - The Wi-Fi page: a heading with a refresh icon beside it, then the networks
+//   as a list that opens in the card (W-1073, W-1265; strongest first, as the
+//   scan sorts them), each with its signal and a lock, or "Public". A native
+//   select can hold only text. "Other…" shows a Network name field for a
+//   hidden network. Then Password (Show inside the field; gone for a public
+//   network). The server is the frame's own current one, else the one this
+//   build starts on, and a line over Connect names it and says what the frame
+//   shows next: its picture again for a frame already set up that stays on its
+//   server (W-903). On Cloud a new owner sees only their Wi-Fi: "I have my own
+//   Featherframe server", small under Connect, opens one address field (blank
+//   finds the server on the network, posted as "find") and becomes "Use
+//   Featherframe Cloud instead".
+// - The page after Connect asks the frame how joining goes (/ffstate) and says
 //   so, then what comes next (kept in sessionStorage).
 //   The frame closes Featherframe-Setup once the phone has seen it joined.
 // ES5 and DOM calls only: a phone's captive-portal sheet can be an old WebView.
@@ -71,17 +73,18 @@ function gone(e){if(e&&e.parentNode)e.parentNode.removeChild(e);}
 d.title='Featherframe';
 var mark=q('.ffmark');if(!mark)return;
 var card=el('div','ffcard');while(mark.nextSibling)card.appendChild(mark.nextSibling);mark.parentNode.appendChild(card);
-var NEXT={cloud:'Featherframe-Setup will close, and your phone will go back to its usual Wi‑Fi. Then scan the QR code on your frame with your phone’s camera to finish setting up.',
-self:'Featherframe-Setup will close, and your phone will go back to its usual Wi‑Fi. Then add the frame in your Featherframe webapp.',
-back:'Featherframe-Setup will close, and your phone will go back to its usual Wi‑Fi. Your frame will go back to its picture.'};
-var AFTER={cloud:'After you save, your frame will show a QR code. Scan it with your phone’s camera to finish setting up.',
-self:'After you save, your frame will ask to connect in your Featherframe webapp.',
-back:'After you save, your frame will go back to its picture.'};
+var NEXT={cloud:'Then scan the QR code on your frame with your phone’s camera to finish setting up.',
+self:'Then add the frame in your Featherframe webapp.',
+back:'Your frame will go back to its picture.'};
+var AFTER={cloud:['Your frame will connect to ','Featherframe Cloud',' and show a QR code. Scan it with your phone’s camera to finish setting up.'],
+self:['Your frame will connect to ','your own server','. Then add it in your Featherframe webapp.'],
+backcloud:['Your frame will connect to ','Featherframe Cloud',' and go back to its picture.'],
+backself:['Your frame will connect to ','your own server',' and go back to its picture.']};
 if(p=='/wifisave'){var m=q('.msg',card);if(!m)return;card.className+=' ffsaved';
 var ch=(st&&st.getItem('ffserver'))||(window.ffAdded?'back':DEF);
 m.className='msg ffwait';m.textContent='Connecting to your Wi‑Fi…';
 var t0=Date.now(),done=false,errs=0;
-function ok(){done=true;m.className='msg S';m.innerHTML='<strong>Connected.</strong> '+(NEXT[ch]||NEXT.cloud);}
+function ok(){done=true;m.className='msg S';m.innerHTML='<strong>Connected.</strong> Featherframe-Setup will close, and your phone will go back to its usual Wi‑Fi.<p>'+(NEXT[ch]||NEXT.cloud)+'</p>';}
 function bad(){done=true;m.className='msg D';m.innerHTML='<strong>Couldn’t join that network.</strong> Check the password, then <a href="/wifi">try again</a>.';}
 (function poll(){if(done)return;var x=new XMLHttpRequest();x.open('GET','/ffstate?t='+Date.now());x.timeout=4000;
 x.onload=function(){errs=0;if(x.responseText=='joined')ok();else if(Date.now()-t0>40000)bad();else setTimeout(poll,1500);};
@@ -98,6 +101,9 @@ var NAMES={'/wifi':'Connect to Wi-Fi','/0wifi':'Connect to Wi-Fi','/info':'Info'
 var fs=qa('form',card);for(var i=0;i<fs.length;i++){var a=fs[i].getAttribute('action'),bt=q('button',fs[i]);
 if(bt&&NAMES[a]){bt.textContent=NAMES[a];fs[i].className='ffmenu';if(!/wifi$/.test(a))bt.className+=' ff2';}}
 var ssid=q('#s');if(!ssid)return;
+var LOCK='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3.2" y="7" width="9.6" height="6.8" rx="1.6" fill="currentColor"/></svg>',
+WIFI='<svg viewBox="0 0 20 16" aria-hidden="true"><circle cx="10" cy="13.4" r="1.5" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7.2 10.3a4 4 0 0 1 5.6 0"/><path d="M4.6 7.5a7.7 7.7 0 0 1 10.8 0"/><path d="M2 4.7a11.4 11.4 0 0 1 16 0"/></g></svg>',
+TURN='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.8-4.3L16 7.4M16 3.4v4h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 var hd=el('div','ffhead');txt(hd.appendChild(el('h2')),'Connect to Wi-Fi');card.insertBefore(hd,card.firstChild);
 var as=qa('a[data-ssid]',card),list=null,ls=q('label[for=s]'),pw=q('#p'),lp=q('label[for=p]');
 for(i=0;i<card.childNodes.length;i++){var tn=card.childNodes[i];if(tn.nodeType==3&&/No networks found/.test(tn.textContent)){
@@ -108,21 +114,28 @@ var pb=el('div','ffpw');pw.parentNode.insertBefore(pb,pw);pb.appendChild(pw);
 var sb=el('button','ffshow');sb.type='button';txt(sb,'Show');pb.appendChild(sb);
 sb.onclick=function(){var h=pw.type=='password';pw.type=h?'text':'password';sb.textContent=h?'Hide':'Show';};
 gone(q('#showpass'));gone(q('label[for=showpass]'));}
-if(as.length&&ls){list=el('select','ffsel');list.id='ffnet';list.required=true;
-var lk={},o=el('option');o.value='';o.disabled=true;txt(o,'Choose a network');list.appendChild(o);
-for(i=0;i<as.length;i++){var nm=as[i].getAttribute('data-ssid')||as[i].textContent,qi=q('.q[role=img]',as[i].parentNode);
-if(qi&&/(^|\s)l(\s|$)/.test(qi.className))lk[nm]=1;o=el('option');o.value=nm;txt(o,nm);list.appendChild(o);gone(as[i].parentNode);}
-o=el('option');o.value='';o.setAttribute('data-other','1');txt(o,'Other…');list.appendChild(o);
-var nl=el('label');nl.htmlFor='ffnet';txt(nl,'Network');ls.parentNode.insertBefore(nl,ls);ls.parentNode.insertBefore(list,ls);
+if(as.length&&ls){list=el('button','ffnet');list.id='ffnet';list.type='button';list.setAttribute('aria-expanded','false');
+var nets=el('div','ffnets'),sel=null,rows=[];nets.style.display='none';
+function open(on){nets.style.display=on?'':'none';list.setAttribute('aria-expanded',on?'true':'false');}
+function face(e,n){e.innerHTML='';txt(e.appendChild(el('span','ffname')),n?n.name:'Choose a network');if(!n||n.other)return;
+if(n.lock)e.appendChild(el('span','ffic',LOCK));else txt(e.appendChild(el('span','ffpub')),'Public');
+e.appendChild(el('span','ffic ffs'+n.bars,WIFI));e.setAttribute('aria-label',n.name+', '+(n.lock?'private':'public')+', signal '+n.bars+' of 4');}
+function pickNet(n,user){sel=n;face(list,n);list.className='ffnet'+(n?'':' ffempty');
+for(var j=0;j<rows.length;j++)rows[j].b.setAttribute('aria-pressed',rows[j]==n?'true':'false');
+var oth=!!(n&&n.other);ls.style.display=ssid.style.display=oth?'':'none';ssid.required=oth;if(!oth)ssid.value=n?n.name:'';else if(user)ssid.value='';
+var pub=n&&!oth&&!n.lock;if(pw){pb.style.display=lp.style.display=pub?'none':'';if(pub)pw.value='';}
+if(user){open(false);if(oth)ssid.focus();else list.focus();}}
+function row(n){n.b=el('button','ffrow');n.b.type='button';face(n.b,n);n.b.onclick=function(){pickNet(n,1);};nets.appendChild(n.b);rows.push(n);}
+var pick0=ssid.value||ssid.placeholder,hit=null;
+for(i=0;i<as.length;i++){var nm=as[i].getAttribute('data-ssid')||as[i].textContent,qi=q('.q[role=img]',as[i].parentNode),qc=qi?qi.className:'',pc=qi?parseInt(qi.getAttribute('aria-label'),10)||0:0;
+row({name:nm,lock:/(^|\s)l(\s|$)/.test(qc),bars:pc<25?1:pc<50?2:pc<75?3:4});if(!hit&&nm==pick0)hit=rows[i];gone(as[i].parentNode);}
+row({name:'Other…',other:1});
+var nl=el('label');nl.htmlFor='ffnet';txt(nl,'Network');ls.parentNode.insertBefore(nl,ls);ls.parentNode.insertBefore(list,ls);ls.parentNode.insertBefore(nets,ls);
 txt((ls.innerHTML='',ls),'Network name');
-var pick0=ssid.value||ssid.placeholder,hit=0;for(i=1;i<list.options.length-1;i++)if(list.options[i].value==pick0){list.selectedIndex=i;hit=1;}
-if(!hit)list.selectedIndex=ssid.value?list.options.length-1:0;
-function net(){var op=list.options[list.selectedIndex],oth=!!op.getAttribute('data-other'),on=list.selectedIndex>0;
-ls.style.display=ssid.style.display=oth?'':'none';ssid.required=oth;if(!oth)ssid.value=op.value;
-var open=on&&!oth&&!lk[op.value];if(pw){pb.style.display=lp.style.display=open?'none':'';if(open)pw.value='';}
-if(oth&&list._u)ssid.focus();list._u=1;}
-list.onchange=net;net();}
-var rf=q('form[action*="refresh"]',card);if(rf){var rb=q('button',rf);rb.className='ffbtn';if(!list)rb.textContent='Show networks';hd.appendChild(rf);}
+list.onclick=function(){open(nets.style.display=='none');};
+pickNet(hit||(ssid.value?rows[rows.length-1]:null));
+ssid.form.addEventListener('submit',function(e){if(!sel){e.preventDefault();e.stopImmediatePropagation();open(true);list.focus();}});}
+var rf=q('form[action*="refresh"]',card);if(rf){var rb=q('button',rf);rb.className='ffbtn';if(!list)rb.textContent='Show networks';else{rb.className='ffbtn ffturn';rb.innerHTML=TURN;rb.title='Refresh';rb.setAttribute('aria-label','Refresh');rf.addEventListener('submit',function(){rb.className+=' ffspin';});}hd.appendChild(rf);}
 var inp=q('#server');if(!inp)return;var f=inp.form,cur=inp.value.replace(/\/+$/,'');
 var pick=cur==CLOUD?'cloud':(cur?'self':DEF),mode=pick,box=el('div','ffserver');
 box.innerHTML='<label for="ffurl">Your Featherframe server</label><input id="ffurl" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="http://birdnet.local:8181">'+
@@ -131,9 +144,9 @@ inp.parentNode.insertBefore(box,inp);inp.type='hidden';gone(q('label[for="server
 var url=q('#ffurl'),after=el('p','ffnote'),sw=el('button','fflink');sw.type='button';
 if(pick=='self')url.value=cur;
 function next(c){return window.ffAdded&&c==pick&&(c=='cloud'||url.value.trim().replace(/\/+$/,'')==cur)?'back':c;}
-function show(){box.style.display=mode=='self'?'':'none';sw.textContent=mode=='self'?'Use Featherframe Cloud instead':'I have my own Featherframe server';after.textContent=AFTER[next(mode)];}
+function show(){box.style.display=mode=='self'?'':'none';sw.textContent=mode=='self'?'Use Featherframe Cloud instead':'I have my own Featherframe server';var c=next(mode),a=AFTER[c=='back'?c+mode:c];after.innerHTML='';txt(after,a[0]);txt(after.appendChild(el('strong')),a[1]);txt(after,a[2]);}
 sw.onclick=function(){mode=mode=='self'?'cloud':'self';show();if(mode=='self')url.focus();};
-url.oninput=show;var sv=q('button[type=submit]',f);if(sv){f.insertBefore(after,sv);sv.parentNode.insertBefore(sw,sv.nextSibling);}show();
+url.oninput=show;var sv=q('button[type=submit]',f);if(sv){sv.textContent='Connect';f.insertBefore(after,sv);sv.parentNode.insertBefore(sw,sv.nextSibling);}show();
 f.addEventListener('submit',function(){inp.value=mode=='cloud'?CLOUD:(url.value.trim()||'find');try{st&&st.setItem('ffserver',next(mode));}catch(e){}});});</script>)JS"
 
 // The webapp's own tokens (server/templates/index.html), light and dark,
@@ -175,27 +188,39 @@ button[type=submit]{margin-top:18px}
 button.ff2,button.ffbtn{color:var(--ink-2);background:linear-gradient(var(--field),var(--btn-end));border:1px solid var(--border-strong);box-shadow:var(--sh-sm);font-weight:500}
 button.ff2:hover,button.ffbtn:hover{color:var(--ink);background:linear-gradient(var(--field),var(--btn-end))}
 button.ffbtn{width:auto;padding:6px 12px;font-size:13px}
+button.ffturn{padding:7px}button.ffturn svg{display:block;width:18px;height:18px}
+.ffspin svg{animation:ffspin 1s linear infinite}@keyframes ffspin{to{transform:rotate(360deg)}}
 button.D{color:var(--bad);background:none;border:1px solid var(--bad);margin-top:12px}
 .ffmenu~.ffmenu{margin-top:10px}
-select{padding-right:38px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23827e76' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center/12px 8px}
-select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
-select:invalid{color:var(--faint)}select option{color:var(--ink)}
+button.ffnet{display:flex;align-items:center;gap:10px;padding:11px 38px 11px 12px;font-size:16px;font-weight:400;line-height:1.5;text-align:left;color:var(--ink);border:1px solid var(--border-strong);box-shadow:var(--sh-sm);background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23827e76' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center/12px 8px}
+button.ffnet:hover{background-color:var(--field)}
+button.ffempty{color:var(--faint)}
+button.ffnet:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
+.ffnets{margin-top:6px;max-height:246px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:var(--field);border:1px solid var(--border-strong);border-radius:8px;box-shadow:var(--sh-card)}
+button.ffrow{display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:16px;font-weight:400;line-height:1.5;text-align:left;color:var(--ink);background:none;border-radius:0}
+button.ffrow+.ffrow{border-top:1px solid var(--hair)}
+button.ffrow:hover,button.ffrow[aria-pressed=true]{background:var(--inset)}
+.ffname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ffic{flex:none;height:16px;color:var(--ink-2)}.ffic svg{display:block;height:16px}
+.ffpub{flex:none;font-size:13px;color:var(--muted)}
+.ffs1 path,.ffs2 path+path,.ffs3 path+path+path{opacity:.22}
 .ffpw{position:relative}
 .ffpw input{padding-right:66px}
 button.ffshow{position:absolute;top:0;right:0;bottom:0;width:auto;padding:0 14px;font-size:14px;color:var(--accent);background:none;border-radius:0 8px 8px 0}
 .ffpw input:disabled+.ffshow{display:none}
 #showpass{margin:12px 6px 0 2px;vertical-align:middle}
 label[for=showpass]{display:inline-block;margin:12px 0 0;vertical-align:middle;color:var(--ink-2)}
-button.fflink{display:block;width:auto;margin:14px auto 0;padding:4px 2px;font-size:14px;font-weight:500;color:var(--accent);background:none;text-decoration:underline;text-underline-offset:3px}
-button.fflink:hover{background:none;color:var(--accent-press)}
+button.fflink{display:block;width:auto;margin:12px auto 0;padding:4px 2px;font-size:13px;font-weight:400;color:var(--muted);background:none;text-decoration:underline;text-decoration-color:var(--faint);text-underline-offset:3px}
+button.fflink:hover{color:var(--ink-2);background:none}
 .ffserver small{display:block;margin-top:6px;font-size:13px;line-height:1.45;color:var(--muted)}
-.ffnote{font-size:13px;line-height:1.45;color:var(--muted);margin:14px 0 0}
+.ffnote{font-size:13px;line-height:1.45;color:var(--muted);margin:14px 0 0}.ffnote strong{font-weight:600;color:var(--ink)}
 .ffhead+.ffnote{margin:0}
 .msg{display:block;width:auto;margin:0 0 16px;padding:10px 12px;font-size:14px;line-height:1.45;color:var(--ink);background:var(--inset);border:1px solid var(--border);border-radius:8px}
 .msg.S{background:var(--ok-bg);border-color:var(--ok-bd)}
 .msg.D{background:var(--bad-bg);border-color:var(--bad-bd)}
 .msg em,.msg small{font-style:normal;color:var(--muted)}
 .ffhead+.msg{margin-top:-2px}
+.msg p{margin:12px 0 0}
 .ffsaved .msg{margin:0;padding:0;font-size:15px;background:none;border:0}
 .ffsaved .msg.S strong{color:var(--good)}
 .ffsaved .msg.D strong{color:var(--bad)}

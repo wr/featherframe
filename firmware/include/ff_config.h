@@ -132,6 +132,12 @@
 #define FF_LOW_BATT_RESUME_V   3.60f
 #endif
 #define FF_BATT_ABSENT_V       2.50f
+// With no pack the charger's battery pin floats, so one reading at startup can
+// look like an empty cell. A low one has to last this many more readings, and
+// hold still: an empty cell at rest does, a floating pin doesn't.
+#define FF_LOW_BATT_CHECKS     6
+#define FF_LOW_BATT_CHECK_MS   500
+#define FF_BATT_SWING_V        0.20f
 #define FF_LOW_BATT_SLEEP_MIN  240
 #define FF_LOW_BATT_POLLS      4     // always awake: consecutive low polls before the hold
 // OTA is refused below this: a brownout mid-write leaves the spare slot half

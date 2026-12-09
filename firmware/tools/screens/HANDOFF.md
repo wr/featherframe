@@ -24,7 +24,7 @@ there is no separate onboarding checklist.
   with a "Trying again in N min" line beneath; over a painted plate only a small
   slashed glyph appears in the margin corner past ≥4 fails and ≥30 min. Backoff:
   deep-sleep 1→5→15 min capped (RTC-tracked); always-awake 15 s→60 s. The portal
-  never auto-opens when credentials exist (first run / KEY2-hold only), and the
+  never auto-opens when credentials exist (first run / KEY3-hold only), and the
   watchdog is armed in both power models.
 
 ## How it's built

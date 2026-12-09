@@ -32,8 +32,8 @@ paint). `X-Wake-Detail` reports the previous wake's time awake and join
 Panel/board selection is `lib/driver/driver.h` (combo 511). Battery voltage is
 `analogReadMilliVolts(A0) * 2 * VBAT_TRIM` (10k/10k divider; raw counts flatten
 near a full cell; the trim defaults to 1.0 so one binary ships to
-every unit, and `FF_VBAT_TRIM=…` in the environment trims a bench build) and the button pins are known (KEY0=2, KEY1=3, KEY2=5,
-active-low); the remaining on-hardware unknown is whether ext1 button wake
+every unit, and `FF_VBAT_TRIM=…` in the environment trims a bench build) and the button pins are known (KEY1=2, KEY2=3, KEY3=5,
+active-low, named as the board prints them and in the order of the case's one, two and three dots; four dots is RESET); the remaining on-hardware unknown is whether ext1 button wake
 works from deep sleep at all — the keys read only while the panel's T-CON is
 awake (see `PIN_PANEL_PWR` in `include/ff_config.h`). The power model is a
 runtime setting: the server sends `X-Power-Mode` (awake|sleep) and

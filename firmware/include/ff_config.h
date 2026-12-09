@@ -6,7 +6,7 @@
 //
 // The button and ADC pins below are verified against the EE03 V1.0 schematic
 // and confirmed on hardware (W-574 keyscan). The SHT40 sits on its own I2C bus
-// at GPIO41/42, so it does not touch KEY2 (GPIO5) or the ADC-enable (GPIO6).
+// at GPIO41/42, so it does not touch KEY3 (GPIO5) or the ADC-enable (GPIO6).
 
 #pragma once
 
@@ -20,15 +20,17 @@
 #endif
 
 // --- User buttons (active-low, RTC-capable for deep-sleep wake) ---
-// The driver board prints them KEY1, KEY2, KEY3 (schematic BUTON1-3, EE03
-// V1.0): our KEY0-KEY2 are those three, in that order. The fourth is RESET.
-#define PIN_KEY0        GPIO_NUM_2
-#define PIN_KEY1        GPIO_NUM_3
-#define PIN_KEY2        GPIO_NUM_5
+// Named as the driver board prints them, counting from the USB-C port: KEY1,
+// KEY2, KEY3 (schematic BUTON1-3, EE03 V1.0). The fourth is RESET, wired to
+// the chip. The case marks the four with one to four dots in the same order,
+// and owners know them by the dots (W-1263).
+#define PIN_KEY1        GPIO_NUM_2
+#define PIN_KEY2        GPIO_NUM_3
+#define PIN_KEY3        GPIO_NUM_5
 // Bitmask of the buttons we wake on (ext1, ANY_LOW).
-#define BUTTON_WAKE_MASK ((1ULL << PIN_KEY0) | (1ULL << PIN_KEY1) | (1ULL << PIN_KEY2))
-// Hold KEY2 during boot to clear WiFi/server settings and re-open the portal.
-#define PIN_PORTAL_RESET PIN_KEY2
+#define BUTTON_WAKE_MASK ((1ULL << PIN_KEY1) | (1ULL << PIN_KEY2) | (1ULL << PIN_KEY3))
+// Hold KEY3 during boot to clear WiFi/server settings and re-open the portal.
+#define PIN_PORTAL_RESET PIN_KEY3
 
 // Panel/board power-enable rail (Seeed_GFX TFT_ENABLE). Seeed_GFX drives it
 // HIGH in init and never lowers it; what kills the buttons after a refresh is
@@ -214,7 +216,7 @@
 #define VIEW_STATUS_PATH       "/api/frame?view=status"
 #define FIRMWARE_PATH          "/api/firmware"
 
-// Hold KEY2 this long after a button wake to open the settings portal instead
+// Hold KEY3 this long after a button wake to open the settings portal instead
 // of the status page.
 #define PORTAL_HOLD_MS         3000
 

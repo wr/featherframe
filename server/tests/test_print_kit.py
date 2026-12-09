@@ -54,3 +54,25 @@ def test_the_card_shows_no_real_code(pk):
     qx, qy = welcome.setup_qr_origin("EHT-AMD", "28 September, 10:32 AM", url)
     row = np.array(im)[qy - 20:, qx - 10:]
     assert row.min() >= 100
+
+
+def test_card_default_prints_the_wren_and_setup_guide(pk, monkeypatch, tmp_path):
+    pages = []
+    monkeypatch.setattr(pk, "to_pdf", lambda page, out: pages.append((page, out)))
+    pk.main(["card", "--out", str(tmp_path)])
+    (page, out), = pages
+    assert out == tmp_path / "card.pdf"
+    assert "perch.png" in page
+    assert "featherframe.app/help/setup" in page
+    assert "cloud.featherframe.app/setup" in page
+    assert "2.4 GHz" in page and "Confirm email" in page
+    assert page.count('class="sheet"') == 2
+    assert page.count('class="card"') == 4
+    assert page.count(">FOLD<") == 2
+    assert "width:7.5in;height:5in" in page
+    assert "width:3.75in" in page
+    assert pk.WREN.is_file()
+    assert "left:.5in" in page and "top:.375in" in page and "top:5.625in" in page
+    assert page.count('viewBox="0 0 612 792"') == 2
+    assert 'M306 390v12' in page
+    assert 'M36 390v12' in page and 'M576 390v12' in page

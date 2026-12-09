@@ -8,8 +8,9 @@ for the frame's back. Writes print-ready PDFs through headless Chrome.
 
 The card is the same in every box: `card.pdf` is two Letter pages, the
 outside then the inside, two cards to a sheet. Print it on both sides,
-flipped on the long edge, at actual size; cut the sheet in half and fold
-each card down the middle.
+flipped on the long edge, at actual size. Score at the dashed marks, 4¼ in
+from the edge of the sheet. Trim to the solid marks (7½ × 5 in per card).
+Each folded card is 3¾ × 5 in, the same size as AirWriter's.
 
 The label carries the kit's serial (its device id, as the webapp's Details
 shows it) and model, eight to a Letter sheet of 2 x 3 in labels (Avery 22822
@@ -44,7 +45,6 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from featherframe import paths  # noqa: E402
 from featherframe.render import theme, typography, welcome  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -55,7 +55,7 @@ MODELS = {"ee03": "FF-EE03", "ee02": "FF-EE02"}
 POWER = "5 V ⎓ 0.5 A"   # measured 27 Sep 2026: 0.08 A average, 0.15 A at boot
 ADDRESS = "Wells Workshop LLC, 2389 Main St. Ste 100, Glastonbury CT 06033"
 FCC_ID = "Z4T-XIAOESP32S3P"
-HELP = "featherframe.app/help"
+WREN = REPO / "firmware/tools/screens/art/raw/perch.png"
 
 # Avery 22822: 2 x 3 in, 8 to a Letter sheet, two across and four down.
 LABEL_W, LABEL_H = 3.0, 2.0
@@ -171,12 +171,6 @@ def framed_screen() -> Image.Image:
     return crop.resize((crop.width // 2, crop.height // 2), Image.LANCZOS)
 
 
-def bough() -> Image.Image:
-    im = Image.open(paths.art_dir() / "bough_color.png").convert("RGB")
-    box = Image.eval(im.convert("L"), lambda v: 255 if v < 235 else 0).getbbox()
-    return im.crop(box)
-
-
 # -- the pages -----------------------------------------------------------------
 
 def _data_uri(im: Image.Image) -> str:
@@ -207,12 +201,23 @@ html,body{{margin:0;background:#fff;color:#1b1e23;font-family:Garamond,Georgia,s
 b{{font-weight:600}}
 .sheet{{width:816px;height:1056px;position:relative;overflow:hidden;break-after:page}}
 .sheet:last-child{{break-after:auto}}
-.card{{width:816px;height:528px;display:flex;position:relative}}
-.panel{{width:408px;height:528px;box-sizing:border-box;display:flex;flex-direction:column}}
-.num{{font-family:"Fell SC",serif;font-size:26px;line-height:.95;color:#6b5a45;width:16px;flex-shrink:0}}
+.card{{width:7.5in;height:5in;display:flex;position:absolute;left:.5in;overflow:hidden}}
+.card:first-child{{top:.375in}}
+.card + .card{{top:5.625in}}
+.marks{{position:absolute;inset:0;width:100%;height:100%}}
+.panel{{width:3.75in;height:5in;box-sizing:border-box;display:flex;flex-direction:column}}
+.num{{font-family:"Fell SC",serif;font-size:23px;line-height:.95;color:#6b5a45;width:16px;flex-shrink:0}}
 .colophon{{border-top:1px solid #d8d4cd;padding-top:8px;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;
-  font-size:8px;line-height:1.4;color:#6b655d;text-wrap:pretty}}
+  font-size:8.5px;line-height:1.4;color:#6b655d;text-wrap:pretty}}
 .colophon>div{{display:flex;flex-direction:column;gap:3px}}
+h1,h2,p,ol{{margin:0}}h1{{font-size:27px;font-weight:500;line-height:1.1}}
+.steps{{padding:25px 21px 25px 26px;gap:17px}}
+ol{{display:flex;flex:1;flex-direction:column;justify-content:space-between;padding:0;font-size:15px;line-height:1.24}}
+li{{display:flex;gap:10px}}
+.extra{{padding:15px 26px 25px 21px;font-size:14px;line-height:1.22;justify-content:space-between}}
+h2{{font-size:16px;font-weight:600;margin-bottom:3px}}
+p{{margin-top:5px}}.extra img{{max-width:230px;margin:auto}}.caption{{font-style:italic;color:#454039;font-size:13px}}
+.card b{{font-weight:650}}
 .label{{position:absolute;width:288px;height:192px;box-sizing:border-box;padding:13px 15px 12px;
   display:flex;flex-direction:column;gap:10px;overflow:hidden}}
 .cap{{font-family:"Fell SC",serif;font-size:7.5px;letter-spacing:.18em;color:#3d3a36}}
@@ -222,12 +227,12 @@ b{{font-weight:600}}
 </style></head><body>"""
 
 
-def card_outside(logo: str, mark: str, bough_uri: str) -> str:
+def card_outside(logo: str, mark: str) -> str:
     return f"""<div class="card">
-<div class="panel" style="padding:44px 40px 30px;gap:14px">
+<div class="panel" style="padding:44px 26px 30px;gap:14px">
   <div style="display:flex;flex-direction:column;gap:8px">
     <div style="height:13px;width:108px">{logo.replace('<svg ', '<svg style="height:13px;width:auto" ', 1)}</div>
-    <div style="font-size:12px;line-height:1.45;color:#3d3a36">Designed in Glastonbury, Connecticut. Illustrations from John James Audubon’s <i>The Birds of America</i> (1827–1838) and the folios of John Gould, all in the public domain.</div>
+    <div style="font-size:12px;line-height:1.45;color:#3d3a36">Designed in Glastonbury, Connecticut. The frame shows illustrations from John James Audubon’s <i>The Birds of America</i> (1827–1838) and the folios of John Gould, all in the public domain.</div>
   </div>
   <div style="flex-grow:1"></div>
   <div class="colophon">
@@ -236,50 +241,52 @@ def card_outside(logo: str, mark: str, bough_uri: str) -> str:
   </div>
 </div>
 <div class="panel" style="position:relative;overflow:hidden">
-  <img src="{bough_uri}" alt="" style="position:absolute;right:0;top:34px;width:296px;height:auto">
-  <div style="position:absolute;left:0;right:0;top:399px;text-align:center;font-family:Pinyon,cursive;font-size:62px;line-height:1">Featherframe</div>
-  <div style="position:absolute;bottom:26px;left:0;right:0;margin:0 auto;width:16px">{mark}</div>
+  <img src="{WREN.as_uri()}" alt="" style="position:absolute;right:0;top:12px;width:366px;height:auto">
+  <div style="position:absolute;left:0;right:0;top:353px;text-align:center;font-family:Pinyon,cursive;font-size:57px;line-height:1">Featherframe</div>
+  <div style="position:absolute;bottom:21px;left:0;right:0;margin:0 auto;width:16px">{mark}</div>
 </div>
 </div>"""
 
 
 def card_inside(screen_uri: str) -> str:
-    step = lambda n, t: f'<li style="display:flex;gap:16px"><span class="num">{n}</span><span>{t}</span></li>'  # noqa: E731
+    steps = (
+        'Plug the frame into a USB-C power adapter. On a color frame, allow 30 seconds for the setup instructions to appear.',
+        'On your phone, open Wi-Fi settings and join <b>Featherframe-Setup</b>. If asked, enter the password on the frame’s screen.',
+        'Choose your home Wi-Fi network (2.4 GHz), enter its password and tap <b>Connect</b>.',
+        'Scan the QR code on the frame with your phone’s camera. Or enter the six letters at <b>cloud.featherframe.app/setup</b>.',
+        'Tap <b>Get started</b>. Choose a BirdWeather station near you and tap <b>Continue</b>.',
+        'Enter your email and tap <b>Set up frame</b>. Open the email from Featherframe and tap <b>Confirm email</b> within 7 days.',
+    )
+    rows = "".join(f'<li><span class="num">{i}</span><span>{text}</span></li>'
+                   for i, text in enumerate(steps, 1))
     return f"""<div class="card">
-<div class="panel" style="padding:52px 40px 40px 44px;gap:28px">
-  <h1 style="margin:0;font-weight:500;font-size:30px;line-height:1.1;letter-spacing:-.005em">Set up your frame</h1>
-  <ol style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:22px;font-size:17px;line-height:1.42">
-    {step(1, "Plug the frame in with the USB-C cable.")}
-    {step(2, "On your phone, join the Wi-Fi network <b>Featherframe-Setup</b> with the password shown on the frame. Follow the on-screen instructions to add your new frame to your home Wi-Fi network.")}
-    {step(3, "When the frame shows a code, scan it with your phone, or enter the code at <b>cloud.featherframe.app</b>.")}
-  </ol>
-  <div style="flex-grow:1"></div>
-  <div style="font-size:14px;line-height:1.45;color:#3d3a36;font-style:italic;width:219px">Your frame should show its first picture within about a minute of setup.</div>
-</div>
-<div class="panel" style="padding:44px 44px 40px 40px;gap:20px">
-  <div style="display:flex;flex-direction:column;gap:8px">
-    <img src="{screen_uri}" alt="" style="width:324px;height:auto;display:block">
-    <div style="font-size:14px;line-height:1.45;color:#3d3a36">The code changes every day, so use the one on the frame.</div>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:6px">
-    <div style="font-size:16px;font-weight:600">After setup</div>
-    <div style="font-size:14px;line-height:1.45">Manage your frame in Featherframe Cloud at <b>cloud.featherframe.app</b>. If you chose your own BirdNET-Pi or BirdNET-Go, connect it there under <b>Settings → Detection source</b>.</div>
-  </div>
-  <div style="display:flex;flex-direction:column;gap:6px">
-    <div style="font-size:16px;font-weight:600">Help</div>
-    <div style="font-size:14px;line-height:1.45">{HELP}</div>
-  </div>
-</div>
-</div>"""
+<div class="panel steps"><h1>Set up your frame</h1><ol>{rows}</ol></div>
+<div class="panel extra"><div><img src="{screen_uri}" style="width:100%;display:block"><p class="caption">The code on your frame expires after 24 hours.</p></div>
+<div><h2>Your first picture</h2>With BirdWeather, your first picture should appear within a minute of setup. To change stations, visit <b>cloud.featherframe.app</b> and go to <b>Settings → Detection source</b>.</div>
+<div><h2>Your own station</h2>If you chose <b>I have my own BirdNET station</b>, connect it under <b>Settings → Detection source</b>.</div>
+<div><h2>Help with setup</h2>If the Wi-Fi page doesn’t open, stay connected to <b>Featherframe-Setup</b> and visit <b>http://192.168.4.1</b>.<p><b>featherframe.app/help/setup</b></p></div></div></div>"""
+
+
+# AirWriter's scoring guide, in points on a Letter sheet. Keep every mark
+# outside the two trimmed cards, including the 18 pt gap between them.
+CARD_MARKS = """<svg class="marks" viewBox="0 0 612 792" xmlns="http://www.w3.org/2000/svg">
+  <g fill="none" stroke="black" stroke-width=".45">
+    <path d="M14 27h10 M14 387h10 M14 405h10 M14 765h10
+             M588 27h10 M588 387h10 M588 405h10 M588 765h10
+             M36 10v7 M36 19v6 M36 390v12 M36 767v6 M36 775v7
+             M576 10v7 M576 19v6 M576 390v12 M576 767v6 M576 775v7"/>
+    <path stroke="#666" stroke-dasharray="2 2" d="M306 15v10 M306 390v12 M306 767v10"/>
+  </g>
+  <text x="301" y="398.5" text-anchor="end" font-family="Arial,sans-serif" font-size="7" fill="#595959">FOLD</text>
+</svg>"""
 
 
 def card_html() -> str:
-    logo, mark = _ww()
-    outside = card_outside(logo, mark, _data_uri(bough()))
+    outside = card_outside(*_ww())
     inside = card_inside(_data_uri(framed_screen()))
-    return (_head("Featherframe setup card")
-            + f'<div class="sheet">{outside}{outside}</div>'
-            + f'<div class="sheet">{inside}{inside}</div></body></html>')
+    sheets = "".join(f'<div class="sheet">{side}{side}{CARD_MARKS}</div>'
+                     for side in (outside, inside))
+    return _head("Featherframe setup card") + sheets + "</body></html>"
 
 
 def label(serial: str, model: str, mark: str) -> str:

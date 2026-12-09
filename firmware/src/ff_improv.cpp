@@ -31,6 +31,8 @@ constexpr uint8_t CMD_WIFI_NETWORKS  = 0x04;
 // Featherframe's own (W-848), outside the range Improv defines: [url] ->
 // the frame's identity; a new url is kept and the frame restarts onto it.
 constexpr uint8_t CMD_FF_SERVER      = 0xF0;
+// And the bench's (W-1262): forget the owner and show the welcome screen.
+constexpr uint8_t CMD_FF_BOX         = 0xF1;
 
 constexpr char HEADER[] = "IMPROV";
 constexpr uint8_t VERSION = 1;
@@ -196,6 +198,16 @@ void handleRpc(const uint8_t* d, uint8_t len) {
       if (n && url[0] && g_hooks.setServer && g_hooks.setServer(url)) {
         Serial.printf("Improv: server is now %s; restarting onto it\n", url);
         vTaskDelay(pdMS_TO_TICKS(1500));   // after the host has read the answer
+        ESP.restart();
+      }
+      break;
+    }
+    case CMD_FF_BOX: {
+      bool restart = false;
+      if (!g_hooks.box || !g_hooks.box(&restart)) break;   // the host asks again
+      sendResult(CMD_FF_BOX, nullptr, 0);
+      if (restart) {
+        vTaskDelay(pdMS_TO_TICKS(500));   // after the host has read the answer
         ESP.restart();
       }
       break;

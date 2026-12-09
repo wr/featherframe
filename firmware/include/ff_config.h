@@ -329,13 +329,13 @@
 #else
 #define FF_BAKED_ROTATION 90
 #endif
-// Which way up a kit hangs before the server has said (W-896): Wells's kits
-// hang the other way from the baked art, so a new or erased kit starts
+// Which way up a kit hangs before the server has said (W-896): Wells builds
+// the gray kit the other way from the baked art, so a new or erased one starts
 // flipped, and says so in X-FF-Rotation on its first ask; the page's Rotation
-// changes it from there. A panel the server has never heard of keeps its
-// baked rotation.
+// changes it from there. His color kit hangs as the art is baked (W-1262), and
+// a panel the server has never heard of keeps its baked rotation.
 #ifndef FF_DEFAULT_FLIP
-#if FF_PANEL_GENERIC
+#if FF_PANEL_GENERIC || FF_PANEL_SPECTRA6
 #define FF_DEFAULT_FLIP 0
 #else
 #define FF_DEFAULT_FLIP 1

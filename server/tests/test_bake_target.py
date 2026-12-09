@@ -161,13 +161,13 @@ def test_the_firmware_sets_the_setup_password_in_the_room_left_for_it(bake, rota
         #include "s.h"
         static uint8_t body[FF_SCREEN_BYTES], tile[FF_TOAST_W / 2 * FF_TOAST_H];
         int main(int, char** v) {
-          const int i = FF_SCR_SETUP_CLOUD_LOCKED;
+          const int i = FF_SCR_SETUP_LOCKED;
           ff_unpack(ff_screens[i].data, ff_screens[i].len, body);
-          ff_stamp_password(body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[i][0], ff_pw_at[i][1], v[1]);
+          ff_stamp_password(ff_pw_card, body, FF_NATIVE_W / 2, FF_NATIVE_H, ff_pw_at[i][0], ff_pw_at[i][1], v[1]);
           fwrite(body, 1, sizeof body, stdout);
           const FfScreenAsset& p = ff_toast_tiles[FF_TOAST_PORTAL_LOCKED];
           ff_unpack_n(p.data, p.len, tile, sizeof tile);
-          ff_stamp_password(tile, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, v[1]);
+          ff_stamp_password(ff_pw_pill, tile, FF_TOAST_W / 2, FF_TOAST_H, FF_PW_TOAST_X, FF_PW_TOAST_Y, v[1]);
           fwrite(tile, 1, sizeof tile, stdout);
           return ff_pw_at[FF_SCR_SETUP][0] >= 0;      // an open kit's card has no room for one
         }""")
@@ -178,25 +178,35 @@ def test_the_firmware_sets_the_setup_password_in_the_room_left_for_it(bake, rota
     turn = lambda b, w, h: np.rot90(_nibbles(b, w, h), k=-(rotation // 90))  # noqa: E731
     screen, bare = (turn(b[:t.bytes], t.native_w, t.native_h) for b in (out, blank))
 
-    def typed(at):
+    def typed(at, face, paper):
         """The password as the cells have it, on the panel as it hangs."""
-        want, x = np.zeros((t.h, t.w), np.uint8), 2 * round((t.at[0] + at[0] * t.scale) / 2)
+        want, x = np.full((t.h, t.w), paper, np.uint8), 2 * round((t.at[0] + at[0] * t.scale) / 2)
         y = 2 * round((t.at[1] + at[1] * t.scale) / 2)
-        cells = dict(zip(bake.PW_CHARS, bake._pw_cells(t.scale)))
+        cells = dict(zip(bake.PW_CHARS, bake._pw_cells(face, t.scale)))
         for ch in "k7mw2j9t":
             im, step = cells[ch]
             want[y:y + im.height, x:x + im.width] = t._codes(im)
             x += step
         return want
 
-    want = typed(bake.PW_AT["SETUP_CLOUD_LOCKED"])
-    assert np.array_equal(screen, np.maximum(bare, want)) and (want > 8).sum() > 100
-    # The pill: the same letters, and the rest of the tile as it was baked.
+    # The card: black letters in its white table.
+    want = typed(bake.PW_AT["SETUP_LOCKED"], "card", 15)
+    assert np.array_equal(screen, np.minimum(bare, want)) and (want < 8).sum() > 100
+    # The pill: white letters on it, and the rest of the tile as it was baked.
     nx, ny, nw, nh = t.tile_assets()[0]
     pill, plain = (_nibbles(b[t.bytes:], nw, nh) for b in (out, blank))
-    want = np.rot90(typed(bake.PW_AT["toast"]), k=rotation // 90)[ny:ny + nh, nx:nx + nw]
+    want = np.rot90(typed(bake.PW_AT["toast"], "pill", 0), k=rotation // 90)[ny:ny + nh, nx:nx + nw]
     assert np.array_equal(pill, np.maximum(plain, want)) and (want > 8).sum() > 100
     run("m" * 8)                                       # too wide for the pill: cut short, never past it
+
+
+def test_the_widest_password_stays_in_the_setup_card_table(bake):
+    """Its room ends where the network name does."""
+    cells = dict(zip(bake.PW_CHARS, bake._pw_cells("card")))
+    widest = bake.PW_LEN * max(step for _, step in cells.values())
+    from PIL import ImageFont
+    name = ImageFont.truetype(bake.SANS, bake.SETUP_VALUE_SIZE).getlength(bake.SETUP_NETWORK[1])
+    assert widest <= name
 
 
 def test_every_label_password_can_be_drawn(bake):

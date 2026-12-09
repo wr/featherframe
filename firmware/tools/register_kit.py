@@ -12,6 +12,7 @@ keychain (`featherframe-hosted-admin-token`) or FEATHERFRAME_ADMIN_TOKEN.
 Opening the port restarts the board; the request is repeated until it
 answers (about 5 s after boot). Erasing the kit's NVS afterwards (the
 flasher's Erase) gives it a new key, and it would have to be registered again.
+Last of all, box_kit.py puts the welcome screen on it.
 """
 from __future__ import annotations
 
@@ -39,8 +40,8 @@ def packet(type_: int, data: bytes) -> bytes:
     return body + bytes([sum(body) & 0xFF]) + b"\n"
 
 
-def parse_result(buf: bytes) -> list[str] | None:
-    """The first 0xF0 result in `buf`: its length-prefixed strings."""
+def parse_result(buf: bytes, cmd: int = CMD_FF_SERVER) -> list[str] | None:
+    """The first result for `cmd` in `buf`: its length-prefixed strings."""
     at = 0
     while True:
         i = buf.find(HEADER, at)
@@ -51,7 +52,7 @@ def parse_result(buf: bytes) -> list[str] | None:
         if len(buf) < end + 1:
             return None
         data = buf[i + 9:end]
-        if type_ == TYPE_RPC_RESULT and sum(buf[i:end]) & 0xFF == buf[end] and data[:1] == bytes([CMD_FF_SERVER]):
+        if type_ == TYPE_RPC_RESULT and sum(buf[i:end]) & 0xFF == buf[end] and data[:1] == bytes([cmd]):
             out, p = [], 2
             while p < len(data):
                 ln = data[p]

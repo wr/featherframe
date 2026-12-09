@@ -143,52 +143,61 @@ def new_canvas():
     c = Image.new("L", (W, H), 255)
     return c, ImageDraw.Draw(c)
 
-# Step 3 as a kit that starts on Featherframe Cloud reads it (W-894): its
-# portal asks for no server, and the frame shows a code to scan once it is
-# online. The self-hosted card keeps the server step.
-SETUP_STEP_SERVER = "Fill in the IP address of your Featherframe\nwebapp, if not auto-detected."
-SETUP_STEP_CLOUD = "When the frame shows a code, scan it\nwith your phone to finish setting up."
-SETUP_NO_PAGE = "If no page opens, go to 192.168.4.1."
+# The setup card's steps (W-1262). It stops where the Wi-Fi page takes over:
+# that page has its own instructions, and the frame shows a code after it.
+# Step 1 is there because e-paper keeps its picture with the power off.
+SETUP_STEPS = ["Plug in the frame.",
+               "On your phone or computer,\njoin this Wi-Fi network:",
+               "On the page that opens,\nchoose your home Wi-Fi."]
+SETUP_NETWORK = ("Network", "Featherframe-Setup")
+SETUP_PASSWORD = "Password"
+SETUP_NO_PAGE = ("If none opens, go to", "192.168.4.1")   # Android often opens none (W-614)
 # A kit with a password burned into its chip locks the hotspot with it, and
-# shows it (W-1261). Every kit's is its own, so the bake leaves black room for
-# eight letters and the firmware sets them there (ff_stamp_password), white on
-# black, the same letters on the setup card and the pill. Each letter is a cell
-# of one size, laid over the empty end of the one before it, so the spacing is
-# the typeface's own: even cells read as if the password had spaces in it.
-SETUP_PASSWORD = "Password:"
+# shows it (W-1261). Every kit's is its own, so the bake leaves room for eight
+# letters and the firmware sets them there (ff_stamp_password): white on black
+# in the pill, black on white and larger on the setup card. Each letter is a
+# cell of one size, laid over the empty end of the one before it, so the
+# spacing is the typeface's own: even cells read as if the password had spaces
+# in it.
 PW_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"   # firmware/tools/bench/labels.py's ALPHABET
 PW_LEN = 8
-PW_SIZE = 34                         # the pills' own type (PILL_TEXT_SIZE)
-PW_CELL_W, PW_CELL_H = 32, 40        # sheet px: holds an m
-PW_BASE = 30                         # the baseline, down from the cell's top
-PW_TRACK = 2                         # space ahead of each letter, inside its cell
+SETUP_VALUE_SIZE = 44                # what the owner reads off the card and types
+# name: (type size, cell w, h: sheet px, holds an m; the baseline down from the
+# cell's top; space ahead of each letter, inside its cell; ink, paper)
+PW_FACES = {"pill": (34, 32, 40, 30, 2, 255, 0),                    # the pills' own type (PILL_TEXT_SIZE)
+            "card": (SETUP_VALUE_SIZE, 42, 52, 38, 2, 0, 255)}
 # The pill's room: 8 letters come to 171 px or so, and the pill's end takes
 # what a password full of m's runs over.
 PW_ROOM = 192
 PW_AT = {}                           # screen name, or "toast": the first cell's left and top
 
-def _pw_place(name, x, baseline):
-    PW_AT[name] = (2 * round(x / 2), 2 * round((baseline - PW_BASE) / 2))
+def _pw_face(place):
+    return "pill" if place == "toast" else "card"
 
-def _pw_cells(scale=1.0):
+def _pw_place(name, x, baseline):
+    PW_AT[name] = (2 * round(x / 2), 2 * round((baseline - PW_FACES[_pw_face(name)][3]) / 2))
+
+def _pw_cells(face, scale=1.0):
     """Every letter's cell, upright, at a panel's scale, and the step to the
     next letter. All of it even px: a native row is whole bytes."""
     even = lambda v: 2 * round(v / 2)
-    size, fnt = (even(PW_CELL_W * scale), even(PW_CELL_H * scale)), sans(PW_SIZE * scale)
+    pt, w, h, base, track, ink, paper = PW_FACES[face]
+    size, fnt = (even(w * scale), even(h * scale)), sans(pt * scale)
     cells = []
     for ch in PW_CHARS:
-        im = Image.new("L", size, 0)
-        ImageDraw.Draw(im).text((PW_TRACK * scale, PW_BASE * scale), ch, font=fnt, fill=255, anchor="ls")
-        cells.append((im, even(fnt.getlength(ch) + PW_TRACK * scale)))
+        im = Image.new("L", size, paper)
+        ImageDraw.Draw(im).text((track * scale, base * scale), ch, font=fnt, fill=ink, anchor="ls")
+        cells.append((im, even(fnt.getlength(ch) + track * scale)))
     return cells
 
-def screen_setup(bare=None, cloud=False, locked=False):
+def screen_setup(bare=None, locked=False):
     # First-run instructions. The splash's own setting, pixel for pixel —
     # the limb full-bleed off the right edge and the wordmark beneath it —
     # with the card laid over the lower half of the art (W-742), so the
     # handover to the boot flow keeps the art where it was. A paper halo
     # keeps the card's shape where its edge crosses the limb's own black.
-    # There is no separate onboarding checklist. The card fits its widest line.
+    # Everything the owner types or looks for on their phone is in a white
+    # table under its step, in the pills' Inter (W-1262).
     # `bare` (a gray level) draws everything but the art, on that gray: see
     # on_color_art.
     if bare is None:
@@ -199,54 +208,46 @@ def screen_setup(bare=None, cloud=False, locked=False):
         im = Image.new("L", (W, H), bare)
     draw_wordmark(im)
     d = ImageDraw.Draw(im)
-    steps = [
-        "From your computer or smartphone,\njoin the Wi-Fi hotspot:",
-        "Choose a Wi-Fi network for Featherframe\nto join.",
-        SETUP_STEP_CLOUD if cloud else SETUP_STEP_SERVER,
-    ]
-    fnt = font(46, weight=600)   # semibold: reversed type on e-ink loses weight
+    fnt = font(48, weight=600)   # semibold: reversed type on e-ink loses weight
     numf = font(34, weight=600)
-    maxw = max(d.textlength(ln, font=fnt) for s in steps for ln in s.split("\n"))
-    cardw = int(140 + maxw + 64)
-    x0 = (W - cardw) // 2
-    # Centred on the panel, over the art, clear of the wordmark's capitals.
-    cardh = SETUP_CARD_H + (SETUP_HINT_LEAD if locked else 0)
-    y0 = (H - cardh) // 2
-    y1 = y0 + cardh
+    labelf, valuef = font(38, weight=600), sans(SETUP_VALUE_SIZE)
+    network = [SETUP_NETWORK] + ([(SETUP_PASSWORD, None)] if locked else [])
+    tables = [[], network, [SETUP_NO_PAGE]]
+    cap = lambda f: -f.getbbox("H", anchor="ls")[1]
+    # One label column for both tables, as wide as its widest label.
+    labelw = max(d.textlength(k, font=labelf) for t in tables for k, _ in t)
+    tablew = int(SETUP_PAD_X + labelw + 40 + d.textlength(SETUP_NETWORK[1], font=valuef) + SETUP_PAD_X)
+    cardw = SETUP_TEXT_X + tablew + 64
+    cardh = SETUP_CARD_H - (0 if locked else SETUP_ROW_H)
+    x0, y0 = (W - cardw) // 2, (H - cardh) // 2
     halo = SETUP_CARD_HALO
-    d.rounded_rectangle([x0 - halo, y0 - halo, x0 + cardw + halo, y1 + halo],
+    d.rounded_rectangle([x0 - halo, y0 - halo, x0 + cardw + halo, y0 + cardh + halo],
                         radius=24 + halo, fill=255)
-    d.rounded_rectangle([x0, y0, x0 + cardw, y1], radius=24, fill=0)
-    y = y0 + 68
-    R = 26
-    for i, s in enumerate(steps, 1):
-        # number dot centered on the whole step's text block
-        bb = d.multiline_textbbox((x0 + 140, y - 4), s, font=fnt, spacing=14)
-        cyc = (bb[1] + bb[3]) / 2
-        d.ellipse([x0 + 50, cyc - R, x0 + 50 + 2 * R, cyc + R], fill=255)
-        d.text((x0 + 50 + R, cyc), str(i), font=numf, fill=0, anchor="mm")
-        d.multiline_text((x0 + 140, y - 4), s, font=fnt, fill=255, spacing=14)
-        if i == 1:
-            chipf = sans(33); ct = "Featherframe-Setup"
-            ctw = d.textlength(ct, font=chipf); chy = y + 124; chh = 76; iconw = 60
-            chw = iconw + ctw + 58
-            d.rounded_rectangle([x0 + 140, chy, x0 + 140 + chw, chy + chh], radius=chh / 2, fill=255)
-            wifi_glyph(d, x0 + 140 + 40, chy + chh / 2 + 7, 18)
-            cb = chipf.getbbox("H")
-            d.text((x0 + 140 + iconw + 12, chy + chh / 2 + (cb[3] - cb[1]) / 2), ct,
-                   font=chipf, fill=0, anchor="ls")
-            # Android often doesn't open the page by itself (W-614).
-            hint_y = chy + chh + 46
-            hintf = font(36, weight=500)
-            if locked:
-                d.text((x0 + 140, hint_y), SETUP_PASSWORD, font=hintf, fill=255, anchor="ls")
-                _pw_place("SETUP_CLOUD_LOCKED" if cloud else "SETUP_LOCKED",
-                          x0 + 140 + d.textlength(SETUP_PASSWORD, font=hintf) + 12, hint_y)
-                hint_y += SETUP_HINT_LEAD
-            d.text((x0 + 140, hint_y), SETUP_NO_PAGE, font=hintf, fill=255, anchor="ls")
-            y = hint_y + 64
-        else:
-            y += 154
+    d.rounded_rectangle([x0, y0, x0 + cardw, y0 + cardh], radius=24, fill=0)
+    R, tx = 28, x0 + SETUP_TEXT_X
+    y = y0 + SETUP_PAD_Y
+    for i, (step, table) in enumerate(zip(SETUP_STEPS, tables), 1):
+        cy = y + cap(fnt) / 2                     # the number sits on the step's first line
+        d.ellipse([x0 + 54, cy - R, x0 + 54 + 2 * R, cy + R], fill=255)
+        d.text((x0 + 54 + R, cy), str(i), font=numf, fill=0, anchor="mm")
+        for n, line in enumerate(step.split("\n")):
+            base = y + cap(fnt) + n * SETUP_LEAD
+            d.text((tx, base), line, font=fnt, fill=255, anchor="ls")
+        y = base
+        if table:
+            y += SETUP_TABLE_GAP
+            d.rounded_rectangle([tx, y, tx + tablew, y + SETUP_ROW_H * len(table)], radius=16, fill=255)
+            for n, (label, value) in enumerate(table):
+                if n:
+                    d.rectangle([tx + SETUP_PAD_X, y - 1, tx + tablew - SETUP_PAD_X, y + 1], fill=0)
+                base, vx = y + SETUP_ROW_H / 2 + cap(valuef) / 2, tx + SETUP_PAD_X + labelw + 40
+                d.text((tx + SETUP_PAD_X, base), label, font=labelf, fill=0, anchor="ls")
+                if value:
+                    d.text((vx, base), value, font=valuef, fill=0, anchor="ls")
+                else:
+                    _pw_place("SETUP_LOCKED", vx - PW_FACES["card"][4], base)
+                y += SETUP_ROW_H
+        y += SETUP_STEP_GAP
     return im
 
 # The four boot/loading screens compose the Audubon-manner bough from
@@ -281,12 +282,17 @@ SECOND_XY = ((BASE_XY[0] + LAYOUT["second_at"][0], BASE_XY[1] + LAYOUT["second_a
 # the descenders (the script f's) well clear of the pill.
 WORDMARK_BASELINE = 1534
 # The setup card (W-742) is centred on the panel over the limb, so it sits
-# clear of the wordmark below it (baseline 1534) and of the upper bough's
-# tip. 716 px tall. The halo is the paper ring around it.
-SETUP_CARD_H = 770
+# clear of the wordmark below it (baseline 1534). The halo is the paper ring
+# around it. Its height is the locked card's: an open kit's has one row less.
+SETUP_CARD_H = 836
 SETUP_CARD_Y0 = (H - SETUP_CARD_H) // 2
 SETUP_CARD_HALO = 10
-SETUP_HINT_LEAD = 50      # the locked card's extra line, and how much taller it is
+SETUP_PAD_Y = 80                          # card's top edge to the first capitals, table to its bottom edge
+SETUP_TEXT_X = 146                        # card's left edge to the steps and tables
+SETUP_LEAD = 60                           # a step's line to the next
+SETUP_TABLE_GAP = 34                      # a step's last baseline to its table
+SETUP_STEP_GAP = 70                       # a step's end to the next one's capitals
+SETUP_ROW_H, SETUP_PAD_X = 84, 32         # a table's row, and its inner margin
 # Splash footer: a hedera between the wordmark and the version line (the same
 # ornament the plates' date line uses), then the version in the plates'
 # engraved capitals (IM Fell Double Pica SC, theme.SUBTITLE_SIZE).
@@ -412,24 +418,26 @@ def band(y0, y1):
     its rows are native columns, and a window must start on a whole byte."""
     return y0 & ~7, (y1 + 7) & ~7
 
-def draw_pill(im, text):
+def draw_pill(im, text, mark=True):
     # Returns the loading mark's portrait center so the bake can emit its
     # native panel coords for the firmware to animate (see FfLoader).
+    # `mark` False: the text alone, on a screen that waits for a person.
     d = ImageDraw.Draw(im)
     fnt = sans(PILL_TEXT_SIZE)
     tw = d.textlength(text, font=fnt)
-    pillw = int(PILL_PAD + LOADER_SLOT_W + PILL_GAP + tw + PILL_PAD + 4)
+    slot = LOADER_SLOT_W + PILL_GAP if mark else 0
+    pillw = int(PILL_PAD + slot + tw + PILL_PAD + 4)
     px = int(W / 2 - pillw / 2)
     cy = PILL_Y + PILL_H / 2
     d.rounded_rectangle([px, PILL_Y, px + pillw, PILL_Y + PILL_H], radius=PILL_H / 2, fill=0)
     lcx = px + PILL_PAD + LOADER_SLOT_W / 2
-    draw_loader_mark(d, lcx, cy)
+    if mark:
+        draw_loader_mark(d, lcx, cy)
     # Optically center the text on its cap height (metric centering sits low —
     # Inter's tall ascent/descent box isn't where the ink is).
     capbox = fnt.getbbox("H")
     baseline = cy + (capbox[3] - capbox[1]) / 2
-    d.text((px + PILL_PAD + LOADER_SLOT_W + PILL_GAP, baseline), text,
-           font=fnt, fill=255, anchor="ls")
+    d.text((px + PILL_PAD + slot, baseline), text, font=fnt, fill=255, anchor="ls")
     return (lcx, cy)
 
 LOADER_AT = {}      # screen name -> loading mark's portrait center (cx, cy)
@@ -474,15 +482,32 @@ def _compose(name, bare=None):
     # so only the bird/wren/pill boxes ever repaint.
     return im
 
+# A frame in its box (W-1262): the bench puts this on the glass last, and
+# e-paper keeps it there until the owner plugs the frame in.
+WELCOME_TEXT = "Welcome! Plug in to begin setup"
+
+def screen_welcome(bare=None):
+    """The pair on their bough. A whole gray refresh, so the birds keep their
+    tones (no DU window here, unlike _compose's)."""
+    if bare is None:
+        c = Image.new("RGBA", (W, H), (255, 255, 255, 255))
+        for art, xy in ((BASE, BASE_XY), (PERCH, PERCH_XY), (SECOND, SECOND_XY)):
+            c.alpha_composite(art, xy)
+        im = c.convert("L")
+    else:
+        im = Image.new("L", (W, H), bare)
+    draw_wordmark(im)
+    draw_pill(im, WELCOME_TEXT, mark=False)
+    return im
+
 SCREENS = [
     ("SPLASH",        _compose("splash")),
     ("BOOT_WIFI",     _compose("wifi")),        # wren flies in
     ("BOOT_BIRDNET",  _compose("birdnet")),     # wren perched
     ("BOOT_DOWNLOAD", _compose("download")),    # the pair: second wren joins
     ("SETUP",         screen_setup()),
-    ("SETUP_CLOUD",   screen_setup(cloud=True)),   # a release kit's (FF_HOSTED_DEFAULT)
-    ("SETUP_LOCKED",       screen_setup(locked=True)),   # a kit with a password on its label
-    ("SETUP_CLOUD_LOCKED", screen_setup(cloud=True, locked=True)),
+    ("SETUP_LOCKED",  screen_setup(locked=True)),   # a kit with a password on its label
+    ("WELCOME",       screen_welcome()),            # a frame in its box
 ]
 
 def packbits(data: bytes) -> bytes:
@@ -802,27 +827,32 @@ def _mat_macros(up_w, up_h, foot_cy, foot_rx, native):
             f"#define FF_UPY_NX         {unit(base[0], sy[0])}",
             f"#define FF_UPY_NY         {unit(base[1], sy[1])}", ""]
 
-def _password_lines(names, native, toast, cells):
+def _password_lines(names, native, toast, faces):
     """The setup password's letters and where they go. `native` gives a
     place's first cell in the body's own coords (no mirror); `toast` is the
-    same inside the pill's tile. `cells`: (packed, step) per letter."""
-    nw, nh = native("toast")[2:]
+    same inside the pill's tile. `faces`: PW_FACES name -> (packed, step) per
+    letter."""
     L = ["// The setup password (W-1261), set by the firmware into the room the bake",
          "// leaves: a cell a letter, in ff_pw_chars' order, native 4bpp, each laid",
-         "// over the empty end of the one before. ff_pw_step: upright px to the next.",
+         "// over the empty end of the one before. step: upright px to the next.",
          f"#define FF_PW_LEN         {PW_LEN}",
-         f"#define FF_PW_W           {nw}   // a cell, native",
-         f"#define FF_PW_H           {nh}",
          "// The first letter's cell inside FF_TOAST_PORTAL_LOCKED's tile.",
          f"#define FF_PW_TOAST_X     {toast[0]}",
          f"#define FF_PW_TOAST_Y     {toast[1]}",
-         f'static const char ff_pw_chars[] = "{PW_CHARS}";',
-         f"static const uint8_t ff_pw_step[] = {{ {', '.join(str(step) for _, step in cells)} }};",
-         f"static const uint8_t ff_pw_cells[{len(PW_CHARS)}][FF_PW_W / 2 * FF_PW_H] = {{"]
-    for g, _ in cells:
-        assert len(g) == nw // 2 * nh
-        L.append("  { " + ",".join(map(str, g)) + " },")
-    L += ["};", "// The first letter's cell on each screen; x < 0: no password on it.",
+         f'static const char ff_pw_chars[] = "{PW_CHARS}";']
+    for face, cells in faces.items():
+        nw, nh = native("toast" if face == "pill" else "SETUP_LOCKED")[2:]
+        assert all(len(g) == nw // 2 * nh for g, _ in cells)
+        L += [f"static const uint8_t ff_pw_{face}_step[] = {{ {', '.join(str(step) for _, step in cells)} }};",
+              f"static const uint8_t ff_pw_{face}_cells[] = {{"]
+        L += ["  " + ",".join(map(str, g)) + "," for g, _ in cells]
+        L += ["};"]
+        faces[face] = (nw, nh)
+    L += ["struct FfPwFace { uint8_t w, h; const uint8_t* step; const uint8_t* cells; };   // w, h: a cell, native",
+          "// White on black in the pill, black on white on the setup card."]
+    L += [f"static const FfPwFace ff_pw_{face} = {{ {nw}, {nh}, ff_pw_{face}_step, ff_pw_{face}_cells }};"
+          for face, (nw, nh) in faces.items()]
+    L += ["// The first letter's cell on each screen; x < 0: no password on it.",
           "static const int16_t ff_pw_at[FF_SCR_COUNT][2] = {"]
     for name in names:
         x, y = native(name)[:2] if name in PW_AT else (-1, -1)
@@ -830,17 +860,19 @@ def _password_lines(names, native, toast, cells):
         L.append(f"  {{ {x}, {y} }},")
     return L + ["};",
          "// Into a buffer of `rows` rows; stops short of writing outside it.",
-         "static inline void ff_stamp_password(uint8_t* buf, int stride, int rows, int x, int y, const char* pw) {",
+         "static inline void ff_stamp_password(const FfPwFace& f, uint8_t* buf, int stride, int rows, int x, int y,",
+         "                                     const char* pw) {",
          "  for (int i = 0; i < FF_PW_LEN && pw[i]; i++) {",
          "    int c = 0;",
          "    while (ff_pw_chars[c] && ff_pw_chars[c] != pw[i]) c++;",
          "    if (!ff_pw_chars[c]) continue;",
-         "    if (x < 0 || y < 0 || x + FF_PW_W > stride * 2 || y + FF_PW_H > rows) return;",
-         "    for (int r = 0; r < FF_PW_H; r++)",
-         "      for (int b = 0; b < FF_PW_W / 2; b++)",
-         "        buf[(y + r) * stride + x / 2 + b] = ff_pw_cells[c][r * (FF_PW_W / 2) + b];",
-         "    x += ff_pw_step[c] * FF_UPX_NX;",
-         "    y += ff_pw_step[c] * FF_UPX_NY;",
+         "    if (x < 0 || y < 0 || x + f.w > stride * 2 || y + f.h > rows) return;",
+         "    const uint8_t* cell = f.cells + c * (f.w / 2 * f.h);",
+         "    for (int r = 0; r < f.h; r++)",
+         "      for (int b = 0; b < f.w / 2; b++)",
+         "        buf[(y + r) * stride + x / 2 + b] = cell[r * (f.w / 2) + b];",
+         "    x += f.step[c] * FF_UPX_NX;",
+         "    y += f.step[c] * FF_UPX_NY;",
          "  }",
          "}", ""]
 
@@ -848,12 +880,14 @@ def _gray_password_lines():
     # Upright (x, y) is native (y, W - x - w): stampVersion's turn.
     def native(name):
         x, y = PW_AT[name]
-        return y, W - x - PW_CELL_W, PW_CELL_H, PW_CELL_W
+        w, h = PW_FACES[_pw_face(name)][1:3]
+        return y, W - x - w, h, w
     canvases = [_canvas(lambda d, t=t, s=s: _draw_toast(d, t, s)) for _, t, s in TOASTS]
     x0, y0, rw, _rh = _aligned_region(canvases, *band(PILL_Y - 4, PILL_Y + PILL_H + 4))
     x, y = PW_AT["toast"]
-    return _password_lines([n for n, _ in SCREENS], native, (y - y0, rw - (x - x0) - PW_CELL_W),
-                           [(_pack_nibbles(_to_native_nibbles(im)), step) for im, step in _pw_cells()])
+    return _password_lines([n for n, _ in SCREENS], native, (y - y0, rw - (x - x0) - PW_FACES["pill"][1]),
+                           {face: [(_pack_nibbles(_to_native_nibbles(im)), step) for im, step in _pw_cells(face)]
+                            for face in PW_FACES})
 
 def write_header():
     screens = {name: im for name, im in SCREENS}
@@ -1097,10 +1131,9 @@ FULL_SCREENS = [
     ("PENDING", _error_screen(lambda d: _draw_wait_pill(d, PENDING_TEXT)), ("perch",)),
     # The gray build's low-battery pill (TOASTS), promoted to a whole screen.
     ("LOW_BATT", _error_screen(lambda d: _draw_toast(d, LOW_BATTERY_TEXT, "battery")), ("perch",)),
-    # Last, so every index above stays put: a release kit's setup card (W-894).
-    ("SETUP_CLOUD", lambda bare=None: screen_setup(bare, cloud=True), ()),
+    # Last, so every index above stays put.
     ("SETUP_LOCKED", lambda bare=None: screen_setup(bare, locked=True), ()),
-    ("SETUP_CLOUD_LOCKED", lambda bare=None: screen_setup(bare, cloud=True, locked=True), ()),
+    ("WELCOME", lambda bare=None: screen_welcome(bare), ("perch", "second")),
 ]
 
 
@@ -1110,7 +1143,8 @@ FULL_SCREENS = [
 # is how much of the art shows through each pixel, which lays the type (the
 # setup card's white lettering and paper halo included) over the colour exactly
 # as the gray screen lays it over the gray.
-COLOR_ART = {"base": ("plate_base_color.png", BASE_XY), "perch": ("plate_perch_color.png", PERCH_XY)}
+COLOR_ART = {"base": ("plate_base_color.png", BASE_XY), "perch": ("plate_perch_color.png", PERCH_XY),
+             "second": ("plate_second_color.png", SECOND_XY)}
 
 def on_color_art(make, birds):
     art = Image.new("RGB", (W, H), (255, 255, 255))
@@ -1239,16 +1273,17 @@ class Target:
 
     def password_lines(self, twin):
         s, (ox, oy) = self.scale, self.at
-        cells = _pw_cells(s)
-        w, h = cells[0][0].size
+        faces = {face: _pw_cells(face, s) for face in PW_FACES}
 
         def native(name):
             x, y = PW_AT[name]
+            w, h = faces[_pw_face(name)][0][0].size
             return self.native_window((2 * round((ox + x * s) / 2), 2 * round((oy + y * s) / 2), w, h))
 
         tx, ty = native("toast")[:2]
         return _password_lines([n for n, *_ in FULL_SCREENS], native, (tx - twin[0], ty - twin[1]),
-                               [(_pack_nibbles(self._turn(self._codes(im))), step) for im, step in cells])
+                               {face: [(_pack_nibbles(self._turn(self._codes(im))), step) for im, step in cells]
+                                for face, cells in faces.items()})
 
     def tile_assets(self):
         toasts = []

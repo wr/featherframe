@@ -49,7 +49,7 @@ gone: the server still says `X-FF-Invert: 0` so fielded firmware
 clears the flag it stored, until every frame runs firmware without it):
 the baked art is baked at one rotation (`FF_BAKED_ROTATION`), so when the
 frame hangs the other way up the firmware turns every baked screen and tile
-180° (`rotate180`, and `flipX`/`flipY` for a tile's window). The mat rides the same way: `X-FF-Mat` ("inset,x,y") on every response, kept in NVS `mat` and said back on every ask and over Improv, so a frame removed and paired again (`admit_frame`, a new row) starts with its mat; the rotation already did (`X-FF-Rotation`). The mat also places the toasts: every pill on the glass (a toast, an error, a footnote) is the one black pill on the footer line between the corner marks — at 34 px type on the glass (the footnote line's pill scaled up, standing on its bottom edge: the line is ~36 px over the mat's edge), the server's footnote the same pill, drawn that much larger on the sheet so the 4% mat brings it to 34 px (`system.PILL_*`) — baked where that line lands under a 4% reference mat, and `placeToast` moves a toast to where it lands under the frame's own mat (`FF_REF_INSET`, `FF_FOOT_CY`; `test_toast_place.py` holds the formula to the server's). The offline mark is the footnote-size pill as a circle in the plate number's place, moved the same way (`FF_FOOT_RX`). Every icon on a pill is `system.draw_icon`, drawn large and cut to two tones, which the bake calls too.
+180° (`rotate180`, and `flipX`/`flipY` for a tile's window). Before the server has said, a new or erased frame uses `FF_DEFAULT_FLIP`: the gray kit is built the other way up from the baked art, the color kit the same way (W-1262). The mat rides the same way: `X-FF-Mat` ("inset,x,y") on every response, kept in NVS `mat` and said back on every ask and over Improv, so a frame removed and paired again (`admit_frame`, a new row) starts with its mat; the rotation already did (`X-FF-Rotation`). The mat also places the toasts: every pill on the glass (a toast, an error, a footnote) is the one black pill on the footer line between the corner marks — at 34 px type on the glass (the footnote line's pill scaled up, standing on its bottom edge: the line is ~36 px over the mat's edge), the server's footnote the same pill, drawn that much larger on the sheet so the 4% mat brings it to 34 px (`system.PILL_*`) — baked where that line lands under a 4% reference mat, and `placeToast` moves a toast to where it lands under the frame's own mat (`FF_REF_INSET`, `FF_FOOT_CY`; `test_toast_place.py` holds the formula to the server's). The offline mark is the footnote-size pill as a circle in the plate number's place, moved the same way (`FF_FOOT_RX`). Every icon on a pill is `system.draw_icon`, drawn large and cut to two tones, which the bake calls too.
 Always-awake is the well-tested mode; deep sleep is the
 less-tested branch. An optional status LED (`ff_led.cpp`): one WS2812B pixel
 with DIN on GPIO39, soldered to pad 1 of the unfitted font chip U6 (3V3 on
@@ -116,9 +116,10 @@ or G (gray, EE03), revision 01, and one running count across both kits.
 The firmware reads the block at `setupPassword()` (`ff_label.h`, W-1261): a
 board with a label's pair in it locks the Featherframe-Setup network with that
 password, and shows it wherever the glass names the network: the setup screen
-(`FF_SCR_SETUP_LOCKED`, `FF_SCR_SETUP_CLOUD_LOCKED`) and the pill over a
-picture (`FF_TOAST_PORTAL_LOCKED`). The bake leaves black room for it and
-`ff_stamp_password` (in the generated headers) sets the letters. A blank block, or one that isn't a Featherframe label, leaves the network open.
+(`FF_SCR_SETUP_LOCKED`) and the pill over a
+picture (`FF_TOAST_PORTAL_LOCKED`). The bake leaves room for it and
+`ff_stamp_password` (in the generated headers) sets the letters: `ff_pw_card`,
+black on white, and `ff_pw_pill`, white on black. A blank block, or one that isn't a Featherframe label, leaves the network open.
 Wi-Fi given over USB (Improv) asks for no password. To try the locked network
 without burning a board, build with
 `PLATFORMIO_BUILD_FLAGS='-DFF_TEST_PASSWORD=\"testpass\"'`.
@@ -126,6 +127,19 @@ without burning a board, build with
 The artwork is the Figma frame's PDF export, taken in with `bench.py art`. The
 artwork, the label stock's layout and the book of serials and passwords live in
 `~/.config/featherframe/labels`, never in the repo.
+
+## Boxing a kit
+
+A kit's bench steps, in order: flash the release, burn its label (`bench.py`),
+register it (`register_kit.py`), then box it (`tools/box_kit.py`, W-1262). The
+tool sends Featherframe's Improv command 0xF1 over USB. The frame sets NVS
+`box` and restarts into `boxFrame()`, which forgets the Wi-Fi, server and power
+mode it was tested with, paints `FF_SCR_WELCOME` ("Welcome! Plug in to begin
+setup"), clears `box` and sleeps with nothing to wake it. The key, rotation and
+mat stay, so it stays registered. E-paper keeps the screen with the power off.
+Plugged in again, the frame starts normally, on the setup screen: a power-on
+clears `box` too, so a frame unplugged while painting can't be held there. With
+a battery fitted, only the reset button wakes a boxed frame.
 
 ## Porting a panel
 

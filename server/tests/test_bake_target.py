@@ -93,8 +93,7 @@ def test_a_spectra_screen_is_the_colour_art_under_black_and_white_type(bake, tmp
     # is the setup card laid over the limb: black, with white lettering.
     below = slice(bake.LAYOUT["base_crop"][3], None)
     assert np.array_equal(rgb[below], np.repeat(gray[below][..., None], 3, axis=2))
-    y0, y1 = bake.SETUP_CARD_Y0, bake.SETUP_CARD_Y0 + bake.SETUP_CARD_H
-    card = rgb[y0 + 40:y1 - 40, bake.W // 2 - 200:bake.W // 2 + 200]
+    card = rgb[bake.SETUP_CARD_CY - 200:bake.SETUP_CARD_CY + 200, bake.W // 2 - 200:bake.W // 2 + 200]
     assert (card.max(axis=2) - card.min(axis=2)).max() == 0 and card.min() == 0 and card.max() == 255
     assert (rgb.max(axis=2) - rgb.min(axis=2)).max() > 40      # the wood and leaves kept their colour
     codes = set(np.unique(t.levels(screen)))
@@ -201,7 +200,7 @@ def test_the_firmware_sets_the_setup_password_in_the_room_left_for_it(bake, rota
 
 
 def test_the_widest_password_stays_in_the_setup_card_table(bake):
-    """Its room ends where the network name does."""
+    """Its room is at least the network name's."""
     cells = dict(zip(bake.PW_CHARS, bake._pw_cells("card")))
     widest = bake.PW_LEN * max(step for _, step in cells.values())
     from PIL import ImageFont

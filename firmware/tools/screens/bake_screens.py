@@ -143,15 +143,19 @@ def new_canvas():
     c = Image.new("L", (W, H), 255)
     return c, ImageDraw.Draw(c)
 
-# The setup card's steps (W-1262). It stops where the Wi-Fi page takes over:
-# that page has its own instructions, and the frame shows a code after it.
-# Step 1 is there because e-paper keeps its picture with the power off.
-SETUP_STEPS = ["Plug in the frame.",
-               "On your phone or computer,\njoin this Wi-Fi network:",
-               "On the page that opens,\nchoose your home Wi-Fi."]
+# The setup card's steps (W-1262), in Wells's words. It stops where the Wi-Fi
+# page takes over: that page has its own instructions, and the frame shows a
+# code after it. Step 1 is there because e-paper keeps its picture with the
+# power off. Only a kit Wells built is sure to have the status LED, and only
+# those have a label's password: an open kit's card leaves the LED out.
+SETUP_STEPS = ["Plug in your frame.",
+               "Join the following Wi-Fi network\nfrom your phone or computer:",
+               "A setup screen should appear on\nyour phone. If not, visit the following\n"
+               "URL in your device\u2019s browser:"]
+SETUP_LED = "\nThe status LED will pulse blue."
 SETUP_NETWORK = ("Network", "Featherframe-Setup")
 SETUP_PASSWORD = "Password"
-SETUP_NO_PAGE = ("If none opens, go to", "192.168.4.1")   # Android often opens none (W-614)
+SETUP_PAGE = ("URL", "192.168.4.1")          # Android often opens no page (W-614)
 # A kit with a password burned into its chip locks the hotspot with it, and
 # shows it (W-1261). Every kit's is its own, so the bake leaves room for eight
 # letters and the firmware sets them there (ff_stamp_password): white on black
@@ -208,28 +212,31 @@ def screen_setup(bare=None, locked=False):
         im = Image.new("L", (W, H), bare)
     draw_wordmark(im)
     d = ImageDraw.Draw(im)
-    fnt = font(48, weight=600)   # semibold: reversed type on e-ink loses weight
+    fnt = font(46, weight=600)   # semibold: reversed type on e-ink loses weight
     numf = font(34, weight=600)
     labelf, valuef = font(38, weight=600), sans(SETUP_VALUE_SIZE)
-    network = [SETUP_NETWORK] + ([(SETUP_PASSWORD, None)] if locked else [])
-    tables = [[], network, [SETUP_NO_PAGE]]
+    steps = [SETUP_STEPS[0] + (SETUP_LED if locked else ""), *SETUP_STEPS[1:]]
+    tables = [[], [SETUP_NETWORK] + ([(SETUP_PASSWORD, None)] if locked else []), [SETUP_PAGE]]
     cap = lambda f: -f.getbbox("H", anchor="ls")[1]
     # One label column for both tables, as wide as its widest label.
     labelw = max(d.textlength(k, font=labelf) for t in tables for k, _ in t)
-    tablew = int(SETUP_PAD_X + labelw + 40 + d.textlength(SETUP_NETWORK[1], font=valuef) + SETUP_PAD_X)
-    cardw = SETUP_TEXT_X + tablew + 64
-    cardh = SETUP_CARD_H - (0 if locked else SETUP_ROW_H)
-    x0, y0 = (W - cardw) // 2, (H - cardh) // 2
+    # The tables run the width of the widest step.
+    tablew = int(max(d.textlength(ln, font=fnt) for s in steps for ln in s.split("\n")))
+    cardw = SETUP_TEXT_X + tablew + 74
+    cardh = (2 * SETUP_PAD_Y + sum(cap(fnt) + s.count("\n") * SETUP_LEAD for s in steps)
+             + sum(SETUP_TABLE_GAP + SETUP_ROW_H * len(t) for t in tables if t)
+             + SETUP_STEP_GAP * (len(steps) - 1))
+    x0, y0 = (W - cardw) // 2, SETUP_CARD_CY - cardh // 2
     halo = SETUP_CARD_HALO
     d.rounded_rectangle([x0 - halo, y0 - halo, x0 + cardw + halo, y0 + cardh + halo],
                         radius=24 + halo, fill=255)
     d.rounded_rectangle([x0, y0, x0 + cardw, y0 + cardh], radius=24, fill=0)
     R, tx = 28, x0 + SETUP_TEXT_X
     y = y0 + SETUP_PAD_Y
-    for i, (step, table) in enumerate(zip(SETUP_STEPS, tables), 1):
+    for i, (step, table) in enumerate(zip(steps, tables), 1):
         cy = y + cap(fnt) / 2                     # the number sits on the step's first line
-        d.ellipse([x0 + 54, cy - R, x0 + 54 + 2 * R, cy + R], fill=255)
-        d.text((x0 + 54 + R, cy), str(i), font=numf, fill=0, anchor="mm")
+        d.ellipse([x0 + 60, cy - R, x0 + 60 + 2 * R, cy + R], fill=255)
+        d.text((x0 + 60 + R, cy), str(i), font=numf, fill=0, anchor="mm")
         for n, line in enumerate(step.split("\n")):
             base = y + cap(fnt) + n * SETUP_LEAD
             d.text((tx, base), line, font=fnt, fill=255, anchor="ls")
@@ -240,7 +247,7 @@ def screen_setup(bare=None, locked=False):
             for n, (label, value) in enumerate(table):
                 if n:
                     d.rectangle([tx + SETUP_PAD_X, y - 1, tx + tablew - SETUP_PAD_X, y + 1], fill=0)
-                base, vx = y + SETUP_ROW_H / 2 + cap(valuef) / 2, tx + SETUP_PAD_X + labelw + 40
+                base, vx = y + SETUP_ROW_H / 2 + cap(valuef) / 2, tx + SETUP_PAD_X + labelw + 56
                 d.text((tx + SETUP_PAD_X, base), label, font=labelf, fill=0, anchor="ls")
                 if value:
                     d.text((vx, base), value, font=valuef, fill=0, anchor="ls")
@@ -281,18 +288,16 @@ SECOND_XY = ((BASE_XY[0] + LAYOUT["second_at"][0], BASE_XY[1] + LAYOUT["second_a
 # any future plate-title change re-bakes into the boot face. The baseline keeps
 # the descenders (the script f's) well clear of the pill.
 WORDMARK_BASELINE = 1534
-# The setup card (W-742) is centred on the panel over the limb, so it sits
-# clear of the wordmark below it (baseline 1534). The halo is the paper ring
-# around it. Its height is the locked card's: an open kit's has one row less.
-SETUP_CARD_H = 836
-SETUP_CARD_Y0 = (H - SETUP_CARD_H) // 2
+# The setup card (W-742) sits over the limb, clear of the wordmark below it
+# (its capitals start at 1437). The halo is the paper ring around it.
+SETUP_CARD_CY = 918
 SETUP_CARD_HALO = 10
-SETUP_PAD_Y = 80                          # card's top edge to the first capitals, table to its bottom edge
-SETUP_TEXT_X = 146                        # card's left edge to the steps and tables
-SETUP_LEAD = 60                           # a step's line to the next
-SETUP_TABLE_GAP = 34                      # a step's last baseline to its table
-SETUP_STEP_GAP = 70                       # a step's end to the next one's capitals
-SETUP_ROW_H, SETUP_PAD_X = 84, 32         # a table's row, and its inner margin
+SETUP_PAD_Y = 72                          # card's top edge to the first capitals, last table to its bottom edge
+SETUP_TEXT_X = 152                        # card's left edge to the steps and tables
+SETUP_LEAD = 58                           # a step's line to the next
+SETUP_TABLE_GAP = 32                      # a step's last baseline to its table
+SETUP_STEP_GAP = 62                       # a step's end to the next one's capitals
+SETUP_ROW_H, SETUP_PAD_X = 80, 32         # a table's row, and its inner margin
 # Splash footer: a hedera between the wordmark and the version line (the same
 # ornament the plates' date line uses), then the version in the plates'
 # engraved capitals (IM Fell Double Pica SC, theme.SUBTITLE_SIZE).
@@ -411,6 +416,10 @@ PILL_PAD = round(system.NOTE_PAD * _GROW)
 PILL_GAP = round(PILL_PAD * 0.6)
 PILL_Y = NOTE_Y + NOTE_H - PILL_H
 ICON_S = round(PILL_H * system.ICON_OF_PILL)   # an icon's half-size in the pill
+# A whole screen's own pill stands higher: on the color kit the mat reaches
+# PILL_Y's bottom edge (Wells, 8 Dec 2026). A toast over a picture, and the gray
+# boot pills it shares a window with, stay on the footer line.
+SCREEN_PILL_Y = PILL_Y - 42
 icon = system.draw_icon                  # the server's icons, so both sides match
 
 def band(y0, y1):
@@ -418,7 +427,7 @@ def band(y0, y1):
     its rows are native columns, and a window must start on a whole byte."""
     return y0 & ~7, (y1 + 7) & ~7
 
-def draw_pill(im, text, mark=True):
+def draw_pill(im, text, mark=True, y=PILL_Y):
     # Returns the loading mark's portrait center so the bake can emit its
     # native panel coords for the firmware to animate (see FfLoader).
     # `mark` False: the text alone, on a screen that waits for a person.
@@ -428,8 +437,8 @@ def draw_pill(im, text, mark=True):
     slot = LOADER_SLOT_W + PILL_GAP if mark else 0
     pillw = int(PILL_PAD + slot + tw + PILL_PAD + 4)
     px = int(W / 2 - pillw / 2)
-    cy = PILL_Y + PILL_H / 2
-    d.rounded_rectangle([px, PILL_Y, px + pillw, PILL_Y + PILL_H], radius=PILL_H / 2, fill=0)
+    cy = y + PILL_H / 2
+    d.rounded_rectangle([px, y, px + pillw, y + PILL_H], radius=PILL_H / 2, fill=0)
     lcx = px + PILL_PAD + LOADER_SLOT_W / 2
     if mark:
         draw_loader_mark(d, lcx, cy)
@@ -497,7 +506,7 @@ def screen_welcome(bare=None):
     else:
         im = Image.new("L", (W, H), bare)
     draw_wordmark(im)
-    draw_pill(im, WELCOME_TEXT, mark=False)
+    draw_pill(im, WELCOME_TEXT, mark=False, y=SCREEN_PILL_Y)
     return im
 
 SCREENS = [
@@ -628,27 +637,27 @@ def _corner_assets(window):
     corners = [_canvas(lambda d: _draw_corner(d, "wifi")), _canvas(lambda d: _draw_corner(d, "cloud"))]
     return corners, window(corners, *band(NOTE_Y - 6, NOTE_Y + NOTE_H + 6), span=CORNER_BOX)
 
-def _draw_error_pill(d, text, kind):
+def _draw_error_pill(d, text, kind, y=PILL_Y):
     fnt = sans(PILL_TEXT_SIZE)
     tw = d.textlength(text, font=fnt)
     pillw = int(PILL_PAD + ERR_ICON_SLOT + PILL_GAP + tw + PILL_PAD + 4)
     px = int(W / 2 - pillw / 2)
-    cy = PILL_Y + PILL_H / 2
-    d.rounded_rectangle([px, PILL_Y, px + pillw, PILL_Y + PILL_H],
+    cy = y + PILL_H / 2
+    d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                         radius=PILL_H / 2, fill=0)
     icon(d._image, "wifi" if kind == "wifi" else "cloud", px + PILL_PAD + ERR_ICON_SLOT / 2, cy, ICON_S, 255)
     capbox = fnt.getbbox("H")
     d.text((px + PILL_PAD + ERR_ICON_SLOT + PILL_GAP, cy + (capbox[3] - capbox[1]) / 2),
            text, font=fnt, fill=255, anchor="ls")
 
-def _draw_wait_pill(d, text=None):
+def _draw_wait_pill(d, text=None, y=PILL_Y):
     text = text or WAIT_TEXT
     fnt = sans(PILL_TEXT_SIZE)
     tw = d.textlength(text, font=fnt)
     pillw = int(PILL_PAD + LOADER_SLOT_W + PILL_GAP + tw + PILL_PAD + 4)
     px = int(W / 2 - pillw / 2)
-    cy = PILL_Y + PILL_H / 2
-    d.rounded_rectangle([px, PILL_Y, px + pillw, PILL_Y + PILL_H], radius=PILL_H / 2, fill=0)
+    cy = y + PILL_H / 2
+    d.rounded_rectangle([px, y, px + pillw, y + PILL_H], radius=PILL_H / 2, fill=0)
     draw_loader_mark(d, px + PILL_PAD + LOADER_SLOT_W / 2, cy, frame=-1)   # parked
     capbox = fnt.getbbox("H")
     d.text((px + PILL_PAD + LOADER_SLOT_W + PILL_GAP, cy + (capbox[3] - capbox[1]) / 2),
@@ -736,16 +745,16 @@ TOASTS = [
     ("PORTAL_LOCKED",  "Join Featherframe-Setup", "wifi-password"),
 ]
 
-def _draw_toast(d, text, style):
+def _draw_toast(d, text, style, y=TOAST_Y):
     fnt = sans(PILL_TEXT_SIZE)
     tw = d.textlength(text, font=fnt)
-    cy = TOAST_Y + PILL_H / 2
+    cy = y + PILL_H / 2
     capbox = fnt.getbbox("H")
     baseline = cy + (capbox[3] - capbox[1]) / 2
     if style == "fail":
         pillw = int(PILL_PAD + ERR_ICON_SLOT + PILL_GAP + tw + PILL_PAD + 4)
         px = int(W / 2 - pillw / 2)
-        d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
+        d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                             radius=PILL_H / 2, fill=0)
         icon(d._image, "cloud", px + PILL_PAD + ERR_ICON_SLOT / 2, cy, ICON_S, 255)
         d.text((px + PILL_PAD + ERR_ICON_SLOT + PILL_GAP, baseline), text, font=fnt, fill=255, anchor="ls")
@@ -755,7 +764,7 @@ def _draw_toast(d, text, style):
         # failure's slashed cloud sits.
         pillw = int(PILL_PAD + ERR_ICON_SLOT + PILL_GAP + tw + PILL_PAD + 4)
         px = int(W / 2 - pillw / 2)
-        d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
+        d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                             radius=PILL_H / 2, fill=0)
         icon(d._image, "battery", px + PILL_PAD + ERR_ICON_SLOT / 2, cy, ICON_S, 255)
         d.text((px + PILL_PAD + ERR_ICON_SLOT + PILL_GAP, baseline), text, font=fnt, fill=255, anchor="ls")
@@ -767,7 +776,7 @@ def _draw_toast(d, text, style):
         room = PILL_GAP + PW_ROOM if style == "wifi-password" else 0
         pillw = int(PILL_PAD + slot + PILL_GAP + tw + room + PILL_PAD + 4)
         px = int(W / 2 - pillw / 2)
-        d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
+        d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                             radius=PILL_H / 2, fill=0)
         wifi_glyph(d, px + PILL_PAD + slot / 2, cy + PILL_H * 0.1, PILL_H * 0.23, fill=255)
         d.text((px + PILL_PAD + slot + PILL_GAP, baseline), text, font=fnt,
@@ -778,13 +787,13 @@ def _draw_toast(d, text, style):
     if style == "plain":
         pillw = int(PILL_PAD + tw + PILL_PAD + 8)
         px = int(W / 2 - pillw / 2)
-        d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
+        d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                             radius=PILL_H / 2, fill=0)
         d.text((px + PILL_PAD + 4, baseline), text, font=fnt, fill=255, anchor="ls")
         return None
     pillw = int(PILL_PAD + LOADER_SLOT_W + PILL_GAP + tw + PILL_PAD + 4)
     px = int(W / 2 - pillw / 2)
-    d.rounded_rectangle([px, TOAST_Y, px + pillw, TOAST_Y + PILL_H],
+    d.rounded_rectangle([px, y, px + pillw, y + PILL_H],
                         radius=PILL_H / 2, fill=0)
     if style == "done":
         check(d, px + PILL_PAD + LOADER_SLOT_W / 2, cy, PILL_H * 0.32, width=max(3, round(PILL_H * 0.07)))
@@ -1106,13 +1115,14 @@ def _error_screen(draw_pill_fn, retry=None, help=None):
     def make(bare=None):
         im = _compose("birdnet", bare).copy()
         d = ImageDraw.Draw(im)
-        top = (HELP_BASELINE - RETRY_SIZE - 8) if help else (RETRY_BASELINE - RETRY_SIZE - 8)
-        d.rectangle([0, top, W, PILL_Y + PILL_H + 10], fill=255)  # the stage pill's band
-        draw_pill_fn(d)
+        d.rectangle([0, SCREEN_PILL_Y, W, PILL_Y + PILL_H + 10], fill=255)  # the stage pill's band
+        draw_pill_fn(d, SCREEN_PILL_Y)
+        # Set closer than the gray bands: the pill is higher, and the wordmark
+        # comes down to 1581.
         if retry:
-            d.text((W / 2, RETRY_BASELINE), retry, font=sans(RETRY_SIZE), fill=0, anchor="ms")
+            d.text((W / 2, SCREEN_PILL_Y - 16), retry, font=sans(RETRY_SIZE), fill=0, anchor="ms")
         if help:
-            d.text((W / 2, HELP_BASELINE), help, font=sans(RETRY_SIZE), fill=0, anchor="ms")
+            d.text((W / 2, SCREEN_PILL_Y - 54), help, font=sans(RETRY_SIZE), fill=0, anchor="ms")
         return im
     return make
 
@@ -1122,15 +1132,15 @@ BOOT_TEXT = "Connecting"
 # do not show.
 FULL_SCREENS = [
     ("SPLASH", None, ()),
-    ("BOOT_WIFI", _error_screen(lambda d: _draw_wait_pill(d, BOOT_TEXT)), ("perch",)),
+    ("BOOT_WIFI", _error_screen(lambda d, y: _draw_wait_pill(d, BOOT_TEXT, y)), ("perch",)),
     ("BOOT_BIRDNET", None, ()), ("BOOT_DOWNLOAD", None, ()),
     ("SETUP", screen_setup, ()),
-    ("ERR_WIFI", _error_screen(lambda d: _draw_error_pill(d, *ERR_TEXTS[0]), RETRY_TEXTS[3], HELP_TEXT), ("perch",)),
-    ("ERR_SERVER", _error_screen(lambda d: _draw_error_pill(d, *ERR_TEXTS[1]), RETRY_TEXTS[3], HELP_TEXT), ("perch",)),
-    ("WAITING", _error_screen(_draw_wait_pill), ("perch",)),
-    ("PENDING", _error_screen(lambda d: _draw_wait_pill(d, PENDING_TEXT)), ("perch",)),
+    ("ERR_WIFI", _error_screen(lambda d, y: _draw_error_pill(d, *ERR_TEXTS[0], y), RETRY_TEXTS[3], HELP_TEXT), ("perch",)),
+    ("ERR_SERVER", _error_screen(lambda d, y: _draw_error_pill(d, *ERR_TEXTS[1], y), RETRY_TEXTS[3], HELP_TEXT), ("perch",)),
+    ("WAITING", _error_screen(lambda d, y: _draw_wait_pill(d, y=y)), ("perch",)),
+    ("PENDING", _error_screen(lambda d, y: _draw_wait_pill(d, PENDING_TEXT, y)), ("perch",)),
     # The gray build's low-battery pill (TOASTS), promoted to a whole screen.
-    ("LOW_BATT", _error_screen(lambda d: _draw_toast(d, LOW_BATTERY_TEXT, "battery")), ("perch",)),
+    ("LOW_BATT", _error_screen(lambda d, y: _draw_toast(d, LOW_BATTERY_TEXT, "battery", y)), ("perch",)),
     # Last, so every index above stays put.
     ("SETUP_LOCKED", lambda bare=None: screen_setup(bare, locked=True), ()),
     ("WELCOME", lambda bare=None: screen_welcome(bare), ("perch", "second")),

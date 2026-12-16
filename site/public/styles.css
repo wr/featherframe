@@ -862,3 +862,41 @@ h2.eyebrow, .maker h2.sc { margin: 0; font-weight: 400; }
 .ph .pause[aria-pressed="true"] .is-play { display: block; }
 .ph .pause:hover { background: rgba(0, 0, 0, .8); }
 .ph .pause[hidden] { display: none; }
+
+/* Pre-order (preorder.ts): a panel down the window's right side, the whole width of a phone's */
+html:has(.order[open]) { overflow: hidden; }
+.order {
+  position: fixed; inset: 0 0 0 auto; width: min(100vw, 460px); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0;
+  border: 0; border-left: 1px solid var(--hair); background: var(--paper); color: var(--ink); overflow-y: auto; overscroll-behavior: contain;
+  transform: translateX(100%); transition: transform .3s cubic-bezier(.2, .8, .2, 1), overlay .3s allow-discrete, display .3s allow-discrete;
+}
+.order[open] { transform: none; }
+.order::backdrop { background: rgba(0, 0, 0, .35); opacity: 0; transition: opacity .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
+.order[open]::backdrop { opacity: 1; }
+@starting-style {
+  .order[open] { transform: translateX(100%); }
+  .order[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .order, .order::backdrop { transition: none; } }
+.order-in { display: flex; flex-direction: column; gap: 28px; min-height: 100%; padding: 0 28px 28px; }
+.order p, .order dl, .order dd, .order h2 { margin: 0; }
+.order header { display: flex; align-items: center; justify-content: space-between; height: var(--nav); border-bottom: 1px solid var(--hair); }
+.order-x { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.order-x:hover { background: var(--hair); }
+.order-note { font-size: var(--t-small); line-height: var(--lh-lede); color: var(--graphite); }
+.order-item { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 20px; align-items: center; }
+.order-item .nm { font-size: var(--t-lede); line-height: var(--lh-title); }
+.order-item .order-note { margin-top: 8px; }
+.order-batch, .order-sum > div { display: flex; justify-content: space-between; gap: 16px; }
+.order-batch + .order-note { margin-top: 6px; }
+.order-sum { font-variant-numeric: lining-nums tabular-nums; }
+.order-sum dt { color: var(--graphite); }
+.order-sum > div + div { margin-top: 6px; }
+.order-sum .order-total { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); }
+.order-total dt { color: var(--ink); }
+.order .btn { justify-content: center; width: 100%; margin-top: auto; flex: none; border: 0; cursor: pointer; }
+.order .btn:disabled { opacity: .45; cursor: default; }
+/* while the shop answers, its lines keep their place; with none on sale, or no answer, one line says so instead */
+.order[data-state="loading"] .order-sale { min-height: 130px; visibility: hidden; }
+.order:is([data-state="out"], [data-state="off"]) :is(.order-sale, .btn),
+.order:not([data-state="out"]) .order-out, .order:not([data-state="off"]) .order-off { display: none; }

@@ -148,7 +148,8 @@ test('every section and its key copy is there', async ({ page }) => {
   expect(await page.locator('img[src*="parakeet"], img[src*="wood-duck"]').count()).toBe(0);
   await expect(page.locator('body')).not.toContainText('Flamingo');
   await expect(page.locator('.tone button')).toHaveText(['B&W', 'Color']);
-  // the 13.3-inch is on pre-order at the shop (W-1293): the head, the cover and the close link there, and nothing signs up
+  // the 13.3-inch is on pre-order (W-1293): the head, the cover and the close open the panel (preorder.ts), their link
+  // the shop's page for a new tab, and nothing signs up
   expect(await page.getByRole('link', { name: 'Pre-order' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(
     Array(3).fill('https://shop.wells.ee/products/featherframe/'));
   await expect(page.locator('form, input, dialog:has(form)')).toHaveCount(0);

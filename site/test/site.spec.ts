@@ -13,7 +13,7 @@ test('social card and search basics', async ({ page, request }) => {
   const product = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'Product');
   expect(product).toMatchObject({ name: 'Featherframe', url: 'https://featherframe.app/' });
   expect(product).not.toHaveProperty('offers');
-  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. From $349, no subscription.');
+  await expect(page.locator('meta[name="twitter:description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. $479, no subscription.');
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://featherframe.app/');
   expect((await request.get('/robots.txt')).ok()).toBe(true);
   expect((await request.get('/sitemap.xml')).ok()).toBe(true);
@@ -39,9 +39,9 @@ test('every section and its key copy is there', async ({ page }) => {
     ['cover', 'how', 'epaper', 'art']);
   for (const id of ['epaper', 'art', 'how', 'collage', 'specs', 'faq']) await expect(page.locator(`section#${id}`)).toBeVisible();
   await expect(page.locator('section#sizes')).toHaveCount(0);
-  await expect(page.locator('.head nav a')).toHaveText(['How it works', 'The art', 'Details', 'FAQ', 'Join the waitlist']);
+  await expect(page.locator('.head nav a')).toHaveText(['How it works', 'The art', 'Details', 'FAQ', 'Pre-order']);
   expect(await page.locator('.head nav a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(
-    ['#how', '#art', '#specs', '#faq', '#waitlist']);
+    ['#how', '#art', '#specs', '#faq', 'https://shop.wells.ee/products/featherframe/']);
   // e-paper, right after the birdsong: what the screen is made of, and why it flashes when it changes
   await expect(page.locator('#epaper .eyebrow')).toHaveText('E-paper');
   await expect(page.locator('#epaper h2')).toHaveText('Made of ink, like a print.');
@@ -71,13 +71,13 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('#specs .spec dd').nth(6)).toHaveText('Open source. See it on GitHub');
   await expect(page.locator('#specs .spec dd').nth(6).getByRole('link', { name: 'See it on GitHub' })).toHaveAttribute('href', 'https://github.com/wr/featherframe');
   await expect(page.locator('#specs .spec')).not.toContainText('Service');
-  // no sale or date anywhere (W-1020); the one price is the hero's "From $349", for buyers who ask what it costs first,
-  // in its one line of facts under the signup
-  // The signup holds the form alone, and each size is named for its display
+  // no sale or date anywhere (W-1020); the one price is the 13.3-inch's, for buyers who ask what it costs first,
+  // in the note under each Pre-order button (W-1293)
+  // The cover's action is one block, and each size is named for its display
   await expect(page.locator('.cover .cta > *')).toHaveCount(1);
   await expect(page.locator('#specs .ho figcaption')).toHaveText(['10.3-inch · B&W', '13.3-inch · Color']);
   await expect(page.locator('s')).toHaveCount(0);
-  await expect(page.locator('body')).not.toContainText(/Black Friday|November|December|holiday|\$(299|379|479)/i);
+  await expect(page.locator('body')).not.toContainText(/Black Friday|November|December|holiday|\$(299|349|379)/i);
   await expect(page.locator('.cover .price')).toHaveCount(0);
   await expect(page.locator('#specs .ho .diag span')).toHaveText(['10.3-inch display', '13.3-inch display']);
   await expect(page.locator('#specs .dim')).toHaveCount(0);
@@ -94,8 +94,8 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('body')).not.toContainText('Reserve');
   await expect(page.locator('.cover .copy > p')).toHaveText(['A living piece of art that changes with the birds around your home.']);
   await expect(page.locator('.cover .facts')).toHaveCount(0);
-  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. From $349, no subscription.');
-  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. From $349, no subscription.');
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. $479, no subscription.');
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', 'A picture frame that shows the birds singing near your home, each in its hand-painted portrait from the 1800s. $479, no subscription.');
   // no exploded drawing anywhere: the reservation is its headline, the frame on its kickstand, its line and button
   await expect(page.locator('.exploded, img[src*="exploded"]')).toHaveCount(0);
   await expect(page.locator('.close > *')).toHaveCount(2);
@@ -148,9 +148,10 @@ test('every section and its key copy is there', async ({ page }) => {
   expect(await page.locator('img[src*="parakeet"], img[src*="wood-duck"]').count()).toBe(0);
   await expect(page.locator('body')).not.toContainText('Flamingo');
   await expect(page.locator('.tone button')).toHaveText(['B&W', 'Color']);
-  // no link to buy at the shop: the waitlist takes its place (W-1017); the policies are still the shop's
-  await expect(page.locator('a[href*="shop.wells.ee/products"]')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Pre-order' })).toHaveCount(0);
+  // the 13.3-inch is on pre-order at the shop (W-1293): the head, the cover and the close link there, and nothing signs up
+  expect(await page.getByRole('link', { name: 'Pre-order' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(
+    Array(3).fill('https://shop.wells.ee/products/featherframe/'));
+  await expect(page.locator('form, input, dialog:has(form)')).toHaveCount(0);
   expect(await page.locator('.colophon .c a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual([
     'https://shop.wells.ee/shipping/', 'https://shop.wells.ee/returns/', 'https://shop.wells.ee/privacy/', 'https://shop.wells.ee/terms/']);
   // the books, the songs and the singing videos, credited in the colophon, each under its heading, a name over its
@@ -184,23 +185,13 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('.colophon .b').getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', 'https://cloud.featherframe.app/');
   await expect(page.locator('.colophon .b .sc')).toHaveText('A product of');
   await expect(page.locator('.colophon .c a')).toHaveText(['Shipping', 'Returns', 'Privacy', 'Terms']);
-  // each waitlist form is a boxed field with its button joined to it
+  // each Pre-order button has its note under it, upright
   for (const sel of ['.cover', '.close']) {
-    const [input, submit] = [await page.locator(`${sel} .field input`).boundingBox(), await page.locator(`${sel} .field .btn`).boundingBox()];
-    expect(Math.abs(input!.x + input!.width - submit!.x)).toBeLessThan(1);
-    expect(Math.abs(input!.height - submit!.height)).toBeLessThan(1);
-    await expect(page.locator(`${sel} .field input`)).toHaveCSS('border-top-style', 'solid');
-    await expect(page.locator(`${sel} .field .btn`)).toHaveText('Join the waitlist');
-    await expect(page.locator(`${sel} .field input`)).toHaveAttribute('placeholder', 'you@example.com');
-    // the note under the field, upright where the status that replaces it is italic (W-1021)
-    await expect(page.locator(`${sel} .wl-note`)).toHaveText(sel === '.cover' ? 'From $349 · No subscription · Hand-assembled in New England' : 'One email when Featherframe is available, and nothing else.');
-    await expect(page.locator(`${sel} .wl-note`)).toBeVisible();
-    await expect(page.locator(`${sel} .wl-note`)).toHaveCSS('font-style', 'normal');
-    const [field, note] = [await page.locator(`${sel} .field`).boundingBox(), await page.locator(`${sel} .wl-note`).boundingBox()];
-    expect(note!.y).toBeGreaterThanOrEqual(field!.y + field!.height);
+    await expect(page.locator(`${sel} .buy-note`)).toHaveText(sel === '.cover' ? '13.3-inch Color, $479 · No subscription · Hand-assembled in New England' : 'The 13.3-inch Color frame is $479. The 10.3-inch is not for sale yet.');
+    await expect(page.locator(`${sel} .buy-note`)).toHaveCSS('font-style', 'normal');
+    const [btn, note] = [await page.locator(`${sel} .buy .btn`).boundingBox(), await page.locator(`${sel} .buy-note`).boundingBox()];
+    expect(note!.y).toBeGreaterThanOrEqual(btn!.y + btn!.height);
   }
-  await expect(page.locator('.wl .wl-note')).toHaveCount(2);
-  await expect(page.locator('.wl label.sr')).toHaveText(['Email', 'Email']);
   const body = (await page.locator('body').innerText()).toLowerCase();
   for (const banned of ['plate', 'on the wall', 'on the glass']) expect(body).not.toContain(banned);
 });
@@ -366,125 +357,6 @@ test('with reduced motion nothing cycles', async ({ page }) => {
   // (the e-paper pair's flat glass waits for its Refresh)
   await expect(page.locator('#pair .timer')).toHaveText(['0.0\u00a0s', '0.0\u00a0s']);
   expect(await page.locator('#stage').getAttribute('data-shown')).toBeNull();
-});
-
-// The shop's waitlist API, stood in for (W-1017): each answer is CORS-open to the page, as the shop's is.
-const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST' };
-const shopRoute = (page: Page, path: string, answer: object, bodies: unknown[]) => page.route(`https://shop.wells.ee/api/${path}`, async (route) => {
-  if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-  bodies.push(JSON.parse(route.request().postData() || '{}'));
-  await route.fulfill({ status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(answer) });
-});
-
-test('the waitlist signs up, then asks which size', async ({ page }) => {
-  const signups: Record<string, unknown>[] = [], answers: Record<string, unknown>[] = [];
-  await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'interest', count: 3 }, signups);
-  await shopRoute(page, 'waitlist/details', { ok: true }, answers);
-  await page.goto('/');
-  await expect(page.locator('.cover .wl-note')).toHaveText('From $349 · No subscription · Hand-assembled in New England');
-  await page.fill('#wl-hero-email', 'ada@example.com');
-  await page.click('.cover .wl button[type=submit]');
-  await expect.poll(() => signups.length).toBe(1);
-  // a typed address is a direct visit, and sends no campaign
-  expect(signups[0]).toMatchObject({ slug: 'featherframe', source: 'featherframe', email: 'ada@example.com', src: 'direct', website: '', turnstile: '' });
-  expect(signups[0]).not.toHaveProperty('campaign');
-  await expect(page.locator('.cover .wl-status')).toHaveText('You will be emailed when Featherframe is available.');
-  await expect(page.locator('.cover .wl .field')).toBeHidden();
-  // the cover's line of facts stays, under the status line that takes the field's place
-  await expect(page.locator('.cover .wl-note')).toBeVisible();
-  const [st, facts] = await Promise.all([page.locator('.cover .wl-status').boundingBox(), page.locator('.cover .wl-note').boundingBox()]);
-  expect(facts!.y).toBeGreaterThan(st!.y + st!.height);
-  const dialog = page.locator('dialog.wl-dialog');
-  await expect(dialog).toBeVisible();
-  await expect(dialog.locator('h2')).toHaveText('Which size would you want?');
-  // one question, one group (the heading is its label), and no gift question
-  await expect(dialog.locator('fieldset')).toHaveCount(1);
-  await expect(dialog.locator('input[name="build"]')).toHaveCount(3);
-  await expect(dialog.locator('input[name="gift"], input[name="size"]')).toHaveCount(0);
-  await expect(dialog.locator('fieldset').first().locator('label')).toHaveText(['10.3-inch', '13.3-inch', 'Not sure yet']);
-  expect(await dialog.locator('input[name="build"]').evaluateAll((is) => is.map((i) => (i as HTMLInputElement).value))).toEqual(['gray-10', 'color-13', 'unsure']);
-  await dialog.getByLabel('13.3-inch').check();
-  await dialog.getByRole('button', { name: 'Send' }).click();
-  await expect.poll(() => answers.length).toBe(1);
-  expect(answers[0]).toEqual({ details: 'tok-1', build: 'color-13' });
-  await expect(dialog.locator('h2')).toHaveText('Thanks.');
-  await expect(dialog.locator('fieldset').first()).toBeHidden();
-  await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused();
-  await dialog.getByRole('button', { name: 'Close' }).click();
-  await expect(dialog).toBeHidden();
-  await expect(page.locator('.cover .wl-status')).toBeFocused();
-  await expect(page).toHaveURL(/127\.0\.0\.1:4321\/$/);
-});
-
-test('a signup says where its visit came from, kept through the tab', async ({ page }) => {
-  const signups: Record<string, unknown>[] = [];
-  await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'open' }, signups);
-  // a link from ChatGPT carries its tag; a later load from this site keeps the visit's source
-  await page.goto('/?utm_source=chatgpt.com&utm_campaign=Answers');
-  await page.goto('/', { referer: 'http://127.0.0.1:4321/?utm_source=chatgpt.com' });
-  await page.fill('#wl-hero-email', 'ada@example.com');
-  await page.click('.cover .wl button[type=submit]');
-  await expect.poll(() => signups.length).toBe(1);
-  expect(signups[0]).toMatchObject({ src: 'chatgpt-com', campaign: 'answers' });
-  // a link from another site starts a new visit
-  await page.goto('/', { referer: 'https://www.google.com/' });
-  await page.fill('#wl-hero-email', 'ada@example.com');
-  await page.click('.cover .wl button[type=submit]');
-  await expect.poll(() => signups.length).toBe(2);
-  expect(signups[1]).toMatchObject({ src: 'google' });
-  expect(signups[1]).not.toHaveProperty('campaign');
-});
-
-test('the waitlist\'s Skip closes the questions unanswered', async ({ page }) => {
-  const answers: unknown[] = [];
-  await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'interest', count: 1 }, []);
-  await shopRoute(page, 'waitlist/details', { ok: true }, answers);
-  await page.goto('/');
-  await expect(page.locator('.close .wl-note')).toHaveText('One email when Featherframe is available, and nothing else.');
-  await page.fill('#wl-close-email', 'ada@example.com');
-  await page.click('.close .wl button[type=submit]');
-  await expect(page.locator('dialog.wl-dialog')).toBeVisible();
-  await expect(page.locator('.close .wl .field')).toBeHidden();
-  await expect(page.locator('.close .wl-note')).toBeHidden();
-  await page.getByRole('button', { name: 'Skip' }).click();
-  await expect(page.locator('dialog.wl-dialog')).toBeHidden();
-  await expect(page.locator('.close .wl-status')).toBeFocused();
-  expect(answers).toEqual([]);
-});
-
-test('an answer that is not for interest asks nothing', async ({ page }) => {
-  await shopRoute(page, 'waitlist', { ok: true, details: 'tok-1', state: 'open' }, []);
-  await page.goto('/');
-  await page.fill('#wl-hero-email', 'ada@example.com');
-  await page.click('.cover .wl button[type=submit]');
-  await expect(page.locator('.cover .wl-status')).toHaveText('You will be emailed when Featherframe is available.');
-  await page.waitForTimeout(300);
-  await expect(page.locator('dialog.wl-dialog')).toBeHidden();
-});
-
-test('the waitlist says what went wrong, and keeps the field', async ({ page }) => {
-  await page.route('https://shop.wells.ee/api/waitlist', (route) => route.request().method() === 'OPTIONS'
-    ? route.fulfill({ status: 204, headers: cors })
-    : route.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: '{"error":"That email address does not look right."}' }));
-  await page.goto('/');
-  await page.fill('#wl-hero-email', 'ada@example.com');
-  await page.click('.cover .wl button[type=submit]');
-  await expect(page.locator('.cover .wl-status')).toHaveText('That email address does not look right.');
-  await expect(page.locator('.cover .wl .field')).toBeVisible();
-  await expect(page.locator('.cover .wl-note')).toBeVisible();
-  await page.unroute('https://shop.wells.ee/api/waitlist');
-  await page.route('https://shop.wells.ee/api/waitlist', (route) => route.abort());
-  await page.click('.cover .wl button[type=submit]');
-  await expect(page.locator('.cover .wl-status')).toHaveText('That didn’t go through. Try again.');
-});
-
-test('off featherframe.app the waitlist loads no Turnstile', async ({ page }) => {
-  const asked: string[] = [];
-  page.on('request', (r) => { if (r.url().startsWith('https://challenges.cloudflare.com/')) asked.push(r.url()); });
-  await page.goto('/');
-  await page.focus('#wl-hero-email');
-  await page.waitForTimeout(500);
-  expect(asked).toEqual([]);
 });
 
 test('?size=10 shows its poster once species.json arrives late', async ({ page }) => {
@@ -686,7 +558,7 @@ test('on a phone there is no 3D frame: the cover keeps its poster, and no model 
   expect(models).toEqual([]);
 });
 
-test('on a phone the frame comes first, on the first screen, then the sentence and the signup under it', async ({ page }) => {
+test('on a phone the frame comes first, on the first screen, then the sentence and Pre-order under it', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
@@ -706,7 +578,7 @@ test('on a phone the controls are a thumb\'s size', async ({ page }) => {
   const [gh, signin] = [await page.locator('.colophon .b a[href*="github"]').boundingBox(), await page.locator('.colophon .signin').boundingBox()];
   expect(signin!.y).toBeGreaterThan(gh!.y + gh!.height - 12);
   expect(Math.abs(signin!.x - (await page.locator('.colophon .b').boundingBox())!.x)).toBeLessThan(1);
-  for (const sel of ['.head .word', '.head .btn', '.tone button', '.unmute', '.field button', '.colophon .b .ul', '.colophon .c .ul', '.colophon .signin', '.logos a']) {
+  for (const sel of ['.head .word', '.head .btn', '.tone button', '.unmute', '.buy .btn', '.colophon .b .ul', '.colophon .c .ul', '.colophon .signin', '.logos a']) {
     for (const el of await page.locator(sel).all()) {
       const b = (await el.boundingBox())!;
       expect(b.height, sel).toBeGreaterThanOrEqual(44);
@@ -1044,7 +916,7 @@ test('the page turns to night at the collage and stays night to the end, day aga
   expect(await colour('.close .btn', 'backgroundColor')).toBe('242,241,236');
   expect(await colour('.close .btn', 'color')).toBe('26,26,26');
   expect(await colour('.qa dt:first-of-type', 'color')).toBe('242,241,236');
-  expect(await colour('.close .field input', 'color')).toBe('242,241,236');
+  expect(await colour('.close .buy-note', 'color')).toBe('156,155,149');
   // the display's diagonal is drawn on the picture: black on white, whatever the page's light
   expect(await page.locator('.diag span').first().evaluate((e) => getComputedStyle(e).color).then(rgb)).toBe('18,18,18');
   // scrolled back up above the threshold: day again
@@ -1518,17 +1390,13 @@ test('each of the running head\'s links lands its section\'s eyebrow a little un
   }
 });
 
-test("the running head's Join the waitlist lands on the cover as it opens, its frame at rest and the cursor in the field", async ({ page }) => {
+test('#waitlist, the webapp\'s Buy a frame, lands on the cover as it opens, its frame at rest', async ({ page }) => {
   await page.setViewportSize({ width: 1512, height: 860 });
-  await page.goto('/?hold=600000');
+  await page.goto('/?hold=600000#waitlist');
   await expect(page.locator('canvas.ff3d.live').first()).toBeAttached({ timeout: 20_000 });
-  await page.evaluate(() => scrollTo(0, document.getElementById('art')!.getBoundingClientRect().top + scrollY));
-  await page.locator('.head nav a.btn').click();
-  await expect(page).toHaveURL(/#waitlist$/);
-  await expect(page.locator('#wl-hero-email')).toBeFocused();
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 10_000 }).toBe(0);
   expect(await page.evaluate(() => (window as any).__ff().st.lift)).toBe(0);
-  await expect(page.locator('.cover .cta .wl-note')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.cover .cta .buy-note')).toBeInViewport({ ratio: 1 });
 });
 
 test('on a phone the links land under the slimmer head too', async ({ page }) => {
@@ -1543,7 +1411,7 @@ test('on a phone the links land under the slimmer head too', async ({ page }) =>
       return brow - nav >= 0 && brow - nav <= 40;
     }, { timeout: 10_000 }).toBe(true);
   }
-  // the waitlist's: the whole signup, under its frame
+  // #waitlist's: Pre-order and its note, under its frame
   await page.goto('/#waitlist');
   await page.waitForLoadState('load');
   await expect.poll(() => page.evaluate(() => scrollY), { timeout: 10_000 }).toBeGreaterThan(0);
@@ -1568,16 +1436,16 @@ for (const [w, h] of [[1512, 860], [1440, 800], [1366, 768], [1280, 720], [1920,
   });
 }
 
-test("the cover's headline is set flush left, and its line of facts has the heart centred on it, on one line, a little apart from the field", async ({ page }) => {
+test("the cover's headline is set flush left, and its line of facts has the heart centred on it, on one line, a little apart from the button", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
   const lefts = await page.locator('.cover h1 span').evaluateAll((ss) => ss.map((s) => s.getBoundingClientRect().left));
   for (const l of lefts) expect(Math.abs(l - lefts[0])).toBeLessThan(1);
-  const [field, icon, text] = await Promise.all(['.cover .field', '.cover .wl-note .icon', '.cover .wl-note > span'].map((s) => page.locator(s).boundingBox()));
-  expect(text!.y - (field!.y + field!.height)).toBeGreaterThanOrEqual(19);
+  const [btn, icon, text] = await Promise.all(['.cover .buy .btn', '.cover .buy-note .icon', '.cover .buy-note > span'].map((s) => page.locator(s).boundingBox()));
+  expect(text!.y - (btn!.y + btn!.height)).toBeGreaterThanOrEqual(19);
   expect(Math.abs(icon!.y + icon!.height / 2 - (text!.y + text!.height / 2))).toBeLessThan(1);
-  const lh = await page.locator('.cover .wl-note').evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+  const lh = await page.locator('.cover .buy-note').evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
   expect(text!.height).toBeLessThan(1.5 * lh);
 });
 
@@ -1615,7 +1483,7 @@ test('a lost WebGL context hands the page back to its stills', async ({ page }) 
 test('the switch shows only near a frame', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await page.goto('/');
-  // (a phone's cover keeps its signup clear: the switch comes with the wall)
+  // (a phone's cover keeps Pre-order clear: the switch comes with the wall)
   await expect(page.locator('.tone.pill')).toHaveCSS('opacity', '0');
   await page.locator('.wall .cat').scrollIntoViewIfNeeded();
   await expect(page.locator('.tone.pill')).toHaveCSS('opacity', '1');
@@ -1623,10 +1491,10 @@ test('the switch shows only near a frame', async ({ page }) => {
   await expect(page.locator('.tone.pill')).toHaveCSS('opacity', '0');
 });
 
-test('on a tablet the cover\'s sentence and signup are on top of the room', async ({ page }) => {
+test('on a tablet the cover\'s sentence and Pre-order are on top of the room', async ({ page }) => {
   await page.setViewportSize({ width: 760, height: 1024 });
   await page.goto('/');
-  for (const sel of ['.cover .copy > p:first-child', '.cover .cta .field', '.cover .cta .wl-note']) {
+  for (const sel of ['.cover .copy > p:first-child', '.cover .cta .btn', '.cover .cta .buy-note']) {
     const hit = await page.locator(sel).evaluate((e) => { const b = e.getBoundingClientRect(); const x = document.elementFromPoint(b.x + 8, b.y + b.height / 2); return !!x && (x === e || e.contains(x)); });
     expect(hit, sel).toBe(true);
   }
@@ -1681,14 +1549,11 @@ test('the page sets its text in a handful of sizes: the serif at four, the small
   expect(sizes).toEqual(['caps 13px', 'serif 15px', 'serif 17px', 'serif 21px', 'serif 26px']);
 });
 
-test('one corner for every button, the switch and the field; the footer drawn in the page\'s ink and hairline', async ({ page }) => {
+test('one corner for every button and the switch; the footer drawn in the page\'s ink and hairline', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  for (const sel of ['.head .btn', '.run .btn', '.tone.pill', '.tone.pill button', '.cover .field input', '.close .field input'])
+  for (const sel of ['.head .btn', '.run .btn', '.tone.pill', '.tone.pill button', '.cover .buy .btn', '.close .buy .btn'])
     await expect(page.locator(sel).first(), sel).toHaveCSS('border-top-left-radius', '2px');
-  // (the waitlist's button is joined to its field: its outer corners are the field's)
-  for (const sel of ['.cover .field .btn', '.close .field .btn'])
-    await expect(page.locator(sel), sel).toHaveCSS('border-top-right-radius', '2px');
   // the colophon's rule is a hairline, as the running head's is, and the Wells Workshop mark is in the page's ink
   const hair = await page.locator('.head').evaluate((e) => getComputedStyle(e).borderBottomColor);
   await expect(page.locator('.colophon')).toHaveCSS('border-top-color', hair);
@@ -1728,20 +1593,20 @@ for (const [w, h] of [[1920, 1080], [1440, 900], [1280, 800], [1024, 768]]) {
 // The cover's headline, sentence and frame are one unit. Both frames stand at their true sizes in the 13.3-inch's box:
 // Color's top edge is .026 down it; B&W's foot is .9614 down it, its right side .1036 in. EB Garamond's cap line is .1306em under
 // the h1's top at line-height .86, the second line's .86em lower, the third's baseline 2.5036em down.
-// The words end in the note under the signup field: its last baseline is the frame's foot. EB Garamond's content area
+// The words end in the note under Pre-order: its last baseline is the frame's foot. EB Garamond's content area
 // is 1.3057em and its descent .2993em, so the baseline is the half-leading and the descent above the box's bottom.
 const coverLines = () => {
   const h1 = document.querySelector('.cover h1')!;
   const F = parseFloat(getComputedStyle(h1).fontSize), top = h1.getBoundingClientRect().top;
   const f = document.querySelector('.cover .frame')!.getBoundingClientRect();
-  const field = document.querySelector('.cover .cta .field')!.getBoundingClientRect();
-  const note = document.querySelector('.cover .cta .wl-note')!, ncs = getComputedStyle(note), nfs = parseFloat(ncs.fontSize);
+  const btn = document.querySelector('.cover .cta .btn')!.getBoundingClientRect();
+  const note = document.querySelector('.cover .cta .buy-note')!, ncs = getComputedStyle(note), nfs = parseFloat(ncs.fontSize);
   const noteBox = note.getBoundingClientRect();
   const copy = document.querySelector('.cover .copy')!.getBoundingClientRect();
   return {
     cap1: top + .1306 * F, cap2: top + .9906 * F, base3: top + 2.5036 * F,
     topEdge: f.top + .026 * f.height, feet: f.top + .9614 * f.height, bwRight: f.right - .1036 * f.width, boxLeft: f.left,
-    fieldFoot: field.bottom, noteTop: noteBox.top,
+    btnFoot: btn.bottom, noteTop: noteBox.top,
     noteFoot: noteBox.bottom - ((parseFloat(ncs.lineHeight) - 1.3057 * nfs) / 2 + .2993 * nfs),
     copyTop: copy.top, copyRight: copy.right, copyBottom: copy.bottom,
     contentRight: document.querySelector('.head')!.getBoundingClientRect().right, vh: innerHeight,
@@ -1749,7 +1614,7 @@ const coverLines = () => {
 };
 
 // a landscape window: the headline's cap line is Color's frame's top edge (narrower than 1100px, its second line's), the
-// signup note's last baseline B&W's frame's foot (the field above it), B&W's right edge the content's, the sentence
+// note's last baseline B&W's frame's foot (the button above it), B&W's right edge the content's, the sentence
 // clear of the frame, and all of it on the first screen (W-916, W-1021)
 for (const [w, h, line] of [[1440, 900, 1], [1920, 1080, 1], [1600, 645, 1], [1250, 1000, 1], [1280, 800, 1], [1024, 768, 2], [900, 700, 2]] as const) {
   test(`at ${w} × ${h} the cover's headline, sentence and frame share their lines`, async ({ page }) => {
@@ -1759,7 +1624,7 @@ for (const [w, h, line] of [[1440, 900, 1], [1920, 1080, 1], [1600, 645, 1], [12
     const g = await page.evaluate(coverLines);
     expect(Math.abs((line === 1 ? g.cap1 : g.cap2) - g.topEdge)).toBeLessThan(2);
     expect(Math.abs(g.noteFoot - g.feet)).toBeLessThan(2);
-    expect(g.fieldFoot).toBeLessThanOrEqual(g.noteTop);
+    expect(g.btnFoot).toBeLessThanOrEqual(g.noteTop);
     expect(Math.abs(g.bwRight - g.contentRight)).toBeLessThan(2);
     expect(g.copyRight).toBeLessThan(g.boxLeft);
     expect(g.copyBottom).toBeLessThanOrEqual(g.vh);
@@ -1777,7 +1642,7 @@ for (const [w, h] of [[943, 1333], [1100, 1300], [834, 1194], [768, 1024]]) {
     expect(g.topEdge).toBeGreaterThan(g.base3);
     expect(g.topEdge - g.base3).toBeLessThan(80);
     expect(g.copyTop).toBeGreaterThan(g.feet);
-    expect(g.fieldFoot).toBeLessThanOrEqual(g.noteTop);
+    expect(g.btnFoot).toBeLessThanOrEqual(g.noteTop);
     expect(g.copyBottom).toBeLessThanOrEqual(g.vh);
   });
 }

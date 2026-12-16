@@ -26,7 +26,7 @@ It works with [BirdNET-Pi](https://github.com/Nachtzuster/BirdNET-Pi), [BirdNET-
 
 ## Shopping list
 
-Rather not build one? A [finished Featherframe](https://featherframe.app/#waitlist) comes framed in walnut with the firmware installed.
+Rather not build one? A [finished Featherframe](https://shop.wells.ee/products/featherframe/) comes framed in walnut with the firmware installed.
 
 - **[Seeed XIAO ePaper DIY Kit EE03](https://www.seeedstudio.com/XIAO-ePaper-DIY-Kit-EE03-for-10-3-Monochrome-ePaper-Display.html?sensecap_affiliate=aVzGKGh)**: 10.3", grayscale. Or the **[EE02](https://www.seeedstudio.com/XIAO-ePaper-DIY-Kit-EE02-for-13-3-Spectratm-6-E-Ink.html?sensecap_affiliate=aVzGKGh)** kit: 13.3", color.
 - **[A frame](https://amzn.to/3V1nJFo)**
@@ -40,7 +40,7 @@ You don't need the kit if you have a TRMNL, an e-reader, or a tablet. See [Other
 
 Choose one:
 
-- **Featherframe Cloud.** Join the waitlist at [featherframe.app](https://featherframe.app), and confirm your address from the email it sends. You'll get an invitation by email. There's nothing to install.
+- **Featherframe Cloud.** Free with a finished Featherframe. There's nothing to install.
 - **On your BirdNET device.** Run these commands on the device that runs BirdNET-Pi or BirdNET-Go:
 
   ```bash

@@ -5,6 +5,8 @@
 // The buttons stay links to the shop's product page: that is where they go with no script, opened in a new tab, or
 // when the shop can't be reached from here.
 
+import { noteVisit, orderSource, passSourceOnClick } from './visit';
+
 const SHOP = 'https://shop.wells.ee';
 const PRODUCT = `${SHOP}/products/featherframe/`;
 const SLUG = 'featherframe';
@@ -24,6 +26,8 @@ interface Offer {
 const usd = (cents: number) => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
 
 export function startPreorder(): void {
+  const src = noteVisit()?.src ?? 'direct';
+  passSourceOnClick(src);
   const panel = document.querySelector<HTMLDialogElement>('#preorder');
   if (!panel || typeof panel.showModal !== 'function') return;
   const part = (name: string) => panel.querySelector<HTMLElement>(`[data-o="${name}"]`)!;
@@ -86,7 +90,7 @@ export function startPreorder(): void {
         body: JSON.stringify({
           items: [{ slug: SLUG, variantId: VARIANT, qty: 1 }],
           country: 'US',
-          src: 'featherframe.app',
+          src: orderSource(src),
           // the batch the panel shows: the shop refuses if it filled in the meantime, and says which is next
           ...(offer.batch ? { batch: offer.batch } : {}),
         }),

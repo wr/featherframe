@@ -44,6 +44,19 @@ test('each Pre-order button opens the panel, with the shop\'s figures, and Check
   expect(sent).toEqual([{ items: [{ slug: 'featherframe', variantId: 'color-13', qty: 1 }], country: 'US', src: 'featherframe.app', batch: 1 }]);
 });
 
+test('an order, and a link to the shop, say where the visit came from, through a cancel too', async ({ page }) => {
+  const sent = await shop(page, [OFFER]);
+  await page.route('https://shop.wells.ee/products/**', (r) => r.fulfill({ contentType: 'text/html', body: 'shop' }));
+  await page.goto('/', { referer: 'https://www.google.com/' });
+  await page.goto('/?canceled=1', { referer: 'https://checkout.stripe.com/' });
+  await panel(page).getByRole('button', { name: 'Check out' }).click();
+  await page.waitForURL(PAY);
+  expect(sent).toMatchObject([{ src: 'featherframe.app--google' }]);
+  await page.goto('/', { referer: 'https://checkout.stripe.com/' });
+  await page.locator('.close .buy-note a').click();
+  await page.waitForURL('https://shop.wells.ee/products/featherframe/gray-10/?via=google');
+});
+
 test('the panel closes on its button and on a press outside it', async ({ page }) => {
   await shop(page, [OFFER]);
   await page.goto('/');

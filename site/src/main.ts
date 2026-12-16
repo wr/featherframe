@@ -1,4 +1,4 @@
-// featherframe.app's first-paint script: the cardinal's song, the waitlist forms, the wall's Color / B&W
+// featherframe.app's first-paint script: the cardinal's song, the wall's Color / B&W
 // switch, and — when WebGL is there and motion is welcome — the 3D frame, loaded after the page has painted. On a
 // desktop the frame travels down the page (choreo.ts); a phone keeps the cover's poster (the 3D frame's model and
 // screens cost megabytes for a picture a few hundred pixels wide).
@@ -7,7 +7,6 @@ import { startSheen } from './sheen';
 import { startSeasons } from './seasons';
 import { startNight } from './night';
 import { startLightbox } from './lightbox';
-import { initWaitlist } from './waitlist';
 
 const params = new URLSearchParams(location.search);
 const holdMs = params.has('hold') ? Number(params.get('hold')) : undefined;
@@ -387,9 +386,9 @@ new IntersectionObserver(([e]) => {
 
 // The running head's links: each lands its section with its eyebrow (or, without one, its headline) GAP px under
 // the running head, the section's top in the window with room above it — and, where the journey holds the frame for
-// a section (the art, pinned beside its headline), inside that hold. Join the waitlist lands on the cover as it
-// opens, its frame at rest on its table, scrolled only as far as shows the whole signup (a phone's, under its
-// frame), and puts the cursor in its field.
+// a section (the art, pinned beside its headline), inside that hold. #waitlist, which the webapp's Buy a
+// frame and older links open, lands on the cover as it opens, its frame at rest on its table, scrolled only as far as
+// shows Pre-order and its note (a phone's, under its frame).
 const GAP = 96;
 const landing = (sec: HTMLElement) => {
   if (sec.closest('.cover')) return Math.max(0, Math.round(sec.getBoundingClientRect().bottom + scrollY + 24 - innerHeight));
@@ -406,7 +405,6 @@ for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
     if (!sec) return;
     e.preventDefault();
     scrollTo({ top: landing(sec), behavior: reduced ? 'auto' : 'smooth' });
-    sec.querySelector<HTMLInputElement>('input[type="email"]')?.focus({ preventScroll: true });
     history.pushState(null, '', a.hash);
   });
 }
@@ -416,4 +414,3 @@ addEventListener('load', () => {
   if (sec) void document.fonts.ready.then(() => scrollTo({ top: landing(sec) }));
 }, { once: true });
 
-initWaitlist();

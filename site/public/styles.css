@@ -528,7 +528,7 @@ h2 { font-weight: 400; text-wrap: balance; }
 .colophon .signin { display: block; width: max-content; margin-top: 12px; color: var(--ink); }
 /* Pre-order, at the shop, with a note under it */
 .buy-note { margin: 10px 0 0; font: var(--t-small)/var(--lh-lede) var(--serif); color: var(--graphite); text-wrap: pretty; }
-/* the cover's note is its one line of facts, what it costs and who makes it, with Connecticut's heart, small, in the
+/* the cover's note is its one line of facts, the batch on sale and who makes it, with Connecticut's heart, small, in the
    page's ink, set a little apart from the button */
 .cover .buy-note { margin-top: 20px; font-size: var(--t-fine); }
 .cover .buy-note { display: flex; align-items: center; gap: 10px; color: var(--ink); }

@@ -187,7 +187,7 @@ test('every section and its key copy is there', async ({ page }) => {
   await expect(page.locator('.colophon .c a')).toHaveText(['Shipping', 'Returns', 'Privacy', 'Terms']);
   // each Pre-order button has its note under it, upright
   for (const sel of ['.cover', '.close']) {
-    await expect(page.locator(`${sel} .buy-note`)).toHaveText(sel === '.cover' ? '13.3-inch Color, $479 · No subscription · Hand-assembled in New England' : 'The 13.3-inch Color frame is $479. The 10.3-inch is not for sale yet.');
+    await expect(page.locator(`${sel} .buy-note`)).toHaveText(sel === '.cover' ? '13.3-inch Color, $479 · No subscription · Hand-assembled in New England' : 'The 13.3-inch Color frame is $479 and ships only in the US for now. The 10.3-inch is not for sale yet.');
     await expect(page.locator(`${sel} .buy-note`)).toHaveCSS('font-style', 'normal');
     const [btn, note] = [await page.locator(`${sel} .buy .btn`).boundingBox(), await page.locator(`${sel} .buy-note`).boundingBox()];
     expect(note!.y).toBeGreaterThanOrEqual(btn!.y + btn!.height);

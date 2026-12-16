@@ -7,8 +7,10 @@ import { startSheen } from './sheen';
 import { startSeasons } from './seasons';
 import { startNight } from './night';
 import { startLightbox } from './lightbox';
+import { startPreorder } from './preorder';
 
 const params = new URLSearchParams(location.search);
+startPreorder();
 const holdMs = params.has('hold') ? Number(params.get('hold')) : undefined;
 // ?rate= runs the detections' clock and every refresh faster (tests).
 const rate = Math.max(0.1, Number(params.get('rate')) || 1);

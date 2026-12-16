@@ -265,5 +265,31 @@
 </footer>
 
 </div>
+
+<!-- Pre-order (preorder.ts): the figures, the batch and its notes are the shop's, filled in as it opens -->
+<dialog class="order" id="preorder" aria-labelledby="order-h" data-state="loading">
+  <div class="order-in">
+    <header><h2 class="sc" id="order-h">Pre-order</h2><button type="button" class="order-x" data-o="close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+    <p class="order-note" data-o="canceled" role="status" hidden>Checkout was canceled. You have not been charged.</p>
+    <div class="order-item">
+      <img src="img/wall/13-cardinal.webp" width="604" height="760" alt="" loading="lazy">
+      <div><p class="nm">Featherframe</p><p>13.3-inch · Color</p><p class="order-note">The 10.3-inch is not available yet: <a class="ul" href="https://shop.wells.ee/products/featherframe/gray-10/">join its waitlist</a>.</p></div>
+    </div>
+    <div class="order-sale">
+      <p class="order-batch"><span data-o="batch"></span><span data-o="left"></span></p>
+      <p class="order-note" data-o="limit"></p>
+      <p class="order-note" data-o="cancel"></p>
+    </div>
+    <dl class="order-sum order-sale">
+      <div><dt>Price</dt><dd data-o="price"></dd></div>
+      <div><dt>US shipping</dt><dd data-o="shipping"></dd></div>
+      <div class="order-total"><dt>Total before tax</dt><dd data-o="total"></dd></div>
+    </dl>
+    <p class="order-out">Sold out. <a class="ul" href="https://shop.wells.ee/products/featherframe/">Get an email when more are available</a>.</p>
+    <p class="order-off">The price could not be loaded. <a class="ul" href="https://shop.wells.ee/products/featherframe/">Pre-order at the shop</a>.</p>
+    <p class="order-error" data-o="error" role="alert" hidden></p>
+    <button type="button" class="btn" data-o="checkout" disabled>Check out</button>
+  </div>
+</dialog>
 </body>
 </html>

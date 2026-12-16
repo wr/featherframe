@@ -1,0 +1,98 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Pre-order's panel (preorder.ts, W-1294), with the shop's two answers stood in for.
+const OFFER = {
+  name: 'Featherframe — 13.3-inch Color', left: 10, priceCents: 47900, shippingCents: 1500, ships: 'by end of March', batch: 1,
+  usOnly: 'Batch 1 is limited to USA orders only.', cancel: 'Cancel any time before it ships for a full refund.',
+};
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type' };
+const PAY = 'https://checkout.stripe.com/c/pay/test';
+
+/** The shop: `offers` answered in turn, the last one kept; null is a shop that can't be reached. */
+async function shop(page: Page, offers: (object | null)[], checkout: { status: number; json: object } = { status: 200, json: { url: PAY } }) {
+  const sent: unknown[] = [];
+  let n = 0;
+  await page.route('https://shop.wells.ee/api/offer?*', (r) => {
+    const offer = offers[Math.min(n++, offers.length - 1)];
+    return offer ? r.fulfill({ json: offer, headers: cors }) : r.abort();
+  });
+  await page.route('https://shop.wells.ee/api/checkout', (r) => {
+    sent.push(r.request().postDataJSON());
+    return r.fulfill({ ...checkout, headers: cors });
+  });
+  await page.route(PAY, (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Stripe</h1>' }));
+  return sent;
+}
+const panel = (page: Page) => page.getByRole('dialog', { name: 'Pre-order' });
+
+test('each Pre-order button opens the panel, with the shop\'s figures, and Check out goes to Stripe', async ({ page }) => {
+  const sent = await shop(page, [OFFER]);
+  await page.goto('/');
+  for (const sel of ['.head .btn', '.cover .buy .btn', '.close .buy .btn']) {
+    await page.locator(sel).click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel(page)).toBeHidden();
+    await expect(page.locator(sel)).toBeFocused();
+  }
+  await page.locator('.head .btn').click();
+  const p = panel(page);
+  for (const line of ['13.3-inch · Color', 'Batch 1 · ships by end of March', '10 left', OFFER.usOnly, OFFER.cancel, '$479', '$15', '$494'])
+    await expect(p.getByText(line, { exact: true })).toBeVisible();
+  await p.getByRole('button', { name: 'Check out' }).click();
+  await page.waitForURL(PAY);
+  expect(sent).toEqual([{ items: [{ slug: 'featherframe', variantId: 'color-13', qty: 1 }], country: 'US', src: 'featherframe.app', batch: 1 }]);
+});
+
+test('the panel closes on its button and on a press outside it', async ({ page }) => {
+  await shop(page, [OFFER]);
+  await page.goto('/');
+  await page.locator('.head .btn').click();
+  await panel(page).getByRole('button', { name: 'Close' }).click();
+  await expect(panel(page)).toBeHidden();
+  await page.locator('.head .btn').click();
+  await expect(panel(page)).toBeVisible();
+  await page.mouse.click(20, 400);
+  await expect(panel(page)).toBeHidden();
+});
+
+test('canceled on Stripe\'s page, the buyer is back at the panel, and the address is clean', async ({ page }) => {
+  await shop(page, [OFFER]);
+  await page.goto('/?canceled=1');
+  await expect(panel(page).getByText('Checkout was canceled. You have not been charged.')).toBeVisible();
+  await expect(panel(page).getByRole('button', { name: 'Check out' })).toBeEnabled();
+  expect(new URL(page.url()).search).toBe('');
+});
+
+test('a refusal says why, over what the shop has now', async ({ page }) => {
+  const error = 'Batch 1 is now full. Batch 2 ships by end of May. Check out again to order from it.';
+  await shop(page, [OFFER, { ...OFFER, batch: 2, ships: 'by end of May', left: 20, usOnly: null }], { status: 409, json: { error } });
+  await page.goto('/');
+  await page.locator('.head .btn').click();
+  await panel(page).getByRole('button', { name: 'Check out' }).click();
+  await expect(panel(page).getByRole('alert')).toHaveText(error);
+  await expect(panel(page).getByText('Batch 2 · ships by end of May', { exact: true })).toBeVisible();
+  await expect(panel(page).getByText(OFFER.usOnly)).toHaveCount(0);
+  await expect(panel(page).getByRole('button', { name: 'Check out' })).toBeEnabled();
+});
+
+test('sold out, or with the shop out of reach, the panel links the shop\'s page and sells nothing', async ({ page }) => {
+  await shop(page, [{ ...OFFER, left: 0, batch: null, ships: null }, null]);
+  await page.goto('/');
+  for (const name of ['Get an email when more are available', 'Pre-order at the shop']) {
+    await page.locator('.head .btn').click();
+    await expect(panel(page).getByRole('link', { name })).toHaveAttribute('href', 'https://shop.wells.ee/products/featherframe/');
+    await expect(panel(page).getByRole('button', { name: 'Check out' })).toBeHidden();
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('on a phone the panel is the window\'s width, and nothing runs past it', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await shop(page, [OFFER]);
+  await page.goto('/');
+  await page.locator('.head .btn').click();
+  await expect(panel(page).getByText('$494')).toBeVisible();
+  await expect.poll(async () => (await panel(page).boundingBox())!.x).toBe(0);
+  expect(await panel(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+});

@@ -152,7 +152,10 @@ test('every section and its key copy is there', async ({ page }) => {
   // the shop's page for a new tab, and nothing signs up
   expect(await page.getByRole('link', { name: 'Pre-order' }).evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual(
     Array(3).fill('https://shop.wells.ee/products/featherframe/'));
-  await expect(page.locator('form, input, dialog:has(form)')).toHaveCount(0);
+  // the page's one form is the pre-order panel's signup for the next batch
+  await expect(page.locator('form')).toHaveCount(1);
+  await expect(page.locator('#preorder form.order-later')).toHaveCount(1);
+  await expect(page.locator('input:not(#preorder input)')).toHaveCount(0);
   expect(await page.locator('.colophon .c a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))).toEqual([
     'https://shop.wells.ee/shipping/', 'https://shop.wells.ee/returns/', 'https://shop.wells.ee/privacy/', 'https://shop.wells.ee/terms/']);
   // the books, the songs and the singing videos, credited in the colophon, each under its heading, a name over its

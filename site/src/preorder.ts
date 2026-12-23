@@ -3,8 +3,9 @@
 // straight to Stripe's payment page. The shop does the rest: the price charged, the count, the order, the emails and
 // the page after paying. Canceled on Stripe's page, the buyer comes back here (?canceled=1) to the panel they left.
 // The buttons stay links to the shop's product page: that is where they go with no script, opened in a new tab, or
-// when the shop can't be reached from here.
+// when the shop can't be reached from here. Under Check out, someone who isn't ordering can leave an address (later.ts).
 
+import { startLater } from './later';
 import { noteVisit, orderSource, passSourceOnClick } from './visit';
 
 const SHOP = 'https://shop.wells.ee';
@@ -33,6 +34,7 @@ export function startPreorder(): void {
   const part = (name: string) => panel.querySelector<HTMLElement>(`[data-o="${name}"]`)!;
   const button = part('checkout') as HTMLButtonElement;
   const error = part('error');
+  startLater(part('later') as HTMLFormElement, src);
   let offer: Offer | null = null;
   let asked = 0;
 
@@ -67,6 +69,7 @@ export function startPreorder(): void {
     text('left', got.batch ? `${got.left} left` : null);
     text('limit', got.usOnly);
     text('cancel', got.cancel);
+    text('later-q', got.usOnly ? 'Outside the US, or not ready to order?' : 'Not ready to order?');
     state('on');
   }
 

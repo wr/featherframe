@@ -289,6 +289,13 @@
     <p class="order-off">The price could not be loaded. <a class="ul" href="https://shop.wells.ee/products/featherframe/">Pre-order at the shop</a>.</p>
     <p class="order-error" data-o="error" role="alert" hidden></p>
     <button type="button" class="btn" data-o="checkout" disabled>Check out</button>
+    <form class="order-later order-sale" data-o="later">
+      <label for="later-email" data-o="later-q">Not ready to order?</label>
+      <p class="order-note" id="later-note">Get one email when the next batch opens. It will say where the batch ships.</p>
+      <div class="order-field"><input id="later-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" aria-describedby="later-note" maxlength="254" required><button type="submit" class="btn">Email me</button></div>
+      <input class="order-trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <p class="order-note" role="status" tabindex="-1" hidden></p>
+    </form>
   </div>
 </dialog>
 </body>

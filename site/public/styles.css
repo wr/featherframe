@@ -894,7 +894,19 @@ html:has(.order[open]) { overflow: hidden; }
 .order-sum > div + div { margin-top: 6px; }
 .order-sum .order-total { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--hair); }
 .order-total dt { color: var(--ink); }
-.order .btn { justify-content: center; width: 100%; margin-top: auto; flex: none; border: 0; cursor: pointer; }
+.order-in > .btn { justify-content: center; width: 100%; flex: none; border: 0; cursor: pointer; }
+.order-later { position: relative; padding-top: 24px; border-top: 1px solid var(--hair); }
+.order-later .order-note { margin-top: 6px; outline: none; }
+.order-field { display: flex; height: 48px; margin-top: 14px; }
+.order-field input {
+  flex: 1; min-width: 0; padding: 0 14px; border: 1px solid var(--graphite); border-right: 0; border-radius: var(--radius) 0 0 var(--radius);
+  background: none; color: var(--ink); font: var(--t-body) var(--serif);
+}
+.order-field input::placeholder { color: var(--graphite); opacity: 1; }
+.order-field .btn { flex: none; padding: 0 20px; border: 0; border-radius: 0 var(--radius) var(--radius) 0; cursor: pointer; }
+.order-later[data-done] > :not([role="status"]) { display: none; }
+/* (people never see the honeypot; a bot fills it in) */
+.order-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .order .btn:disabled { opacity: .45; cursor: default; }
 /* while the shop answers, its lines keep their place; with none on sale, or no answer, one line says so instead */
 .order[data-state="loading"] .order-sale { min-height: 130px; visibility: hidden; }

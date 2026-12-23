@@ -31,6 +31,8 @@ function turnstile(host: HTMLElement) {
         sitekey: SITEKEY,
         action: 'waitlist',
         appearance: 'interaction-only',
+        // its usual box is at least 300px wide, more than the panel has on the narrowest phones
+        size: host.clientWidth < 300 ? 'compact' : 'flexible',
         callback: (t: string) => {
           token = t;
           waiting.splice(0).forEach((give) => give(t));
@@ -69,6 +71,7 @@ function turnstile(host: HTMLElement) {
 export function startLater(form: HTMLFormElement, src: string): void {
   const status = form.querySelector<HTMLElement>('[role="status"]')!;
   const button = form.querySelector<HTMLButtonElement>('button')!;
+  const email = form.querySelector<HTMLInputElement>('[name="email"]')!;
   const check = turnstile(form);
   const say = (text: string) => { status.textContent = text; status.hidden = !text; };
   form.addEventListener('focusin', () => check.load());
@@ -77,7 +80,9 @@ export function startLater(form: HTMLFormElement, src: string): void {
     e.preventDefault();
     if (button.disabled) return;
     const sent = new FormData(form);
+    // the address stays as sent until the shop answers, so the one confirmed is the one on screen
     button.disabled = true;
+    email.readOnly = true;
     say('');
     let error = 'The address could not be sent. Try again.';
     try {
@@ -105,5 +110,6 @@ export function startLater(form: HTMLFormElement, src: string): void {
     say(error);
     check.reset();
     button.disabled = false;
+    email.readOnly = false;
   });
 }

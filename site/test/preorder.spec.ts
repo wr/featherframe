@@ -139,3 +139,55 @@ test('someone not ordering can leave an address for the next batch', async ({ pa
   await page.locator('.head .btn').click();
   await expect(p.getByLabel('Not ready to order?', { exact: true })).toBeVisible();
 });
+
+test('the address can\'t change while it is being sent, and can again after a failure', async ({ page }) => {
+  await shop(page, [OFFER]);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route('https://shop.wells.ee/api/waitlist', async (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    await held;
+    return r.fulfill({ status: 502, json: { error: 'The address could not be saved. Try again.' }, headers: cors });
+  });
+  await page.goto('/');
+  await page.locator('.head .btn').click();
+  const email = panel(page).getByRole('textbox', { name: 'Outside the US, or not ready to order?' });
+  await email.fill('ada@example.com');
+  await email.press('Enter');
+  await expect(email).not.toBeEditable();
+  answer();
+  await expect(panel(page).getByText('The address could not be saved. Try again.')).toBeVisible();
+  await expect(email).toBeEditable();
+});
+
+// Turnstile runs only on featherframe.app: the built page is served under that name, with a widget that draws its box.
+for (const [width, size] of [[320, 'compact'], [375, 'flexible']] as const)
+  test(`at ${width}px the ${size} Turnstile check fits the panel, and its token is sent`, async ({ page, baseURL }) => {
+    await page.setViewportSize({ width, height: 667 });
+    await page.route('https://featherframe.app/**', async (r) => {
+      const url = new URL(r.request().url());
+      return r.fulfill({ response: await r.fetch({ url: baseURL + url.pathname }) });
+    });
+    await shop(page, [OFFER]);
+    await page.route('https://challenges.cloudflare.com/**', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+      window.turnstile = { reset() {}, render(el, o) {
+        window.asked = o.size;
+        el.style.cssText = o.size === 'compact' ? 'width:150px;height:140px' : 'min-width:300px;height:65px';
+        setTimeout(() => o.callback('tok'));
+        return 'w';
+      } };` }));
+    const sent: unknown[] = [];
+    await page.route('https://shop.wells.ee/api/waitlist', (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      sent.push(r.request().postDataJSON());
+      return r.fulfill({ json: { ok: true }, headers: cors });
+    });
+    await page.goto('https://featherframe.app/');
+    await page.locator('.head .btn').click();
+    await panel(page).getByRole('textbox', { name: 'Outside the US, or not ready to order?' }).fill('ada@example.com');
+    await expect.poll(() => page.evaluate(() => (window as unknown as { asked?: string }).asked)).toBe(size);
+    expect(await panel(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    await panel(page).getByRole('button', { name: 'Email me' }).click();
+    await expect(panel(page).getByText('You will be emailed when the next batch opens.')).toBeVisible();
+    expect(sent).toMatchObject([{ email: 'ada@example.com', turnstile: 'tok' }]);
+  });

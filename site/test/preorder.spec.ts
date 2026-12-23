@@ -109,3 +109,33 @@ test('on a phone the panel is the window\'s width, and nothing runs past it', as
   await expect.poll(async () => (await panel(page).boundingBox())!.x).toBe(0);
   expect(await panel(page).evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
 });
+
+test('someone not ordering can leave an address for the next batch', async ({ page }) => {
+  await shop(page, [OFFER, { ...OFFER, batch: 2, usOnly: null }]);
+  const sent: unknown[] = [];
+  let fail = true;
+  await page.route('https://shop.wells.ee/api/waitlist', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    sent.push(r.request().postDataJSON());
+    return r.fulfill(fail ? { status: 429, json: { error: 'Too many sign-ups from here. Try again in a minute.' }, headers: cors } : { json: { ok: true }, headers: cors });
+  });
+  await page.goto('/', { referer: 'https://www.google.com/' });
+  await page.locator('.head .btn').click();
+  const p = panel(page);
+  const email = p.getByLabel('Outside the US, or not ready to order?');
+  await email.fill('ada@example.com');
+  await p.getByRole('button', { name: 'Email me' }).click();
+  await expect(p.getByText('Too many sign-ups from here. Try again in a minute.')).toBeVisible();
+  await expect(email).toHaveValue('ada@example.com');
+  fail = false;
+  await email.press('Enter');
+  await expect(p.getByText('You will be emailed when the next batch opens.')).toBeVisible();
+  await expect(email).toBeHidden();
+  await expect(p.getByRole('button', { name: 'Check out' })).toBeEnabled();
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toEqual({ slug: 'featherframe', later: true, source: 'featherframe', src: 'google', email: 'ada@example.com', website: '', turnstile: '' });
+  // a batch that ships anywhere asks only whether they are ready
+  await page.reload();
+  await page.locator('.head .btn').click();
+  await expect(p.getByLabel('Not ready to order?', { exact: true })).toBeVisible();
+});
